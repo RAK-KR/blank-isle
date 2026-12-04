@@ -2,7 +2,7 @@
 // wherever a band's top meets thinner fog) is adapted from Sprite Fusion's open-source fog
 // (https://www.spritefusion.com/pixel-art-vfx/fog), MIT License, Copyright (c) 2026 Hugo Duprez.
 import { fit, clamp, smooth, mix, TAU, WHITE } from "../../core/index.js";
-import { rows, field, sample, bayer } from "./_lib.js";
+import { rows, field, sample, bayer } from "./lib.js";
 
 export const meta = {
   name: "Fog",

@@ -1,7 +1,7 @@
 // The tongue, lick, flame-puff, smoke and ember recipe is adapted from Sprite Fusion's open-source fire
 // (https://www.spritefusion.com/pixel-art-vfx/fire), MIT License, Copyright (c) 2026 Hugo Duprez.
 import { fit, mix, hex, rand, clamp } from "../../core/index.js";
-import { noiseFor, hotFirst, burn } from "./_lib.js";
+import { noiseFor, hotFirst, burn } from "./lib.js";
 
 export const meta = {
   name: "Torch",

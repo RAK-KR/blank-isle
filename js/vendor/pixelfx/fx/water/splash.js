@@ -2,7 +2,7 @@
 // adapted from Sprite Fusion's open-source blood (https://www.spritefusion.com/pixel-art-vfx/blood),
 // MIT License, Copyright (c) 2026 Hugo Duprez.
 import { Particles, Lights, P, Rng, fit, sparkle, clamp, smooth, ease, rand, noise, TAU, WHITE } from "../../core/index.js";
-import { WATER, Drops, Ripples, Mist, bead, lace, pebble, rock } from "./_lib.js";
+import { WATER, Drops, Ripples, Mist, bead, lace, pebble, rock } from "./lib.js";
 
 export const meta = {
   name: "Splash",
