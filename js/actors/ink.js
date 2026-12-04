@@ -12,7 +12,7 @@ export class Ink extends Ent {
   update(G, dt) {
     this.t += dt;
     const p = G.player;
-    if (this.hidden || !p) return;
+    if (this.hidden || !p || this.scripted) return;
     const still = !p.moving && !G.busy;
     this.idle = still ? this.idle + dt : 0;
     this.flat = this.idle > 6;

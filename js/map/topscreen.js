@@ -272,7 +272,13 @@ function drawDungeon(ctx) {
     if (def.doors && def.doors.n && visited) { ctx.fillStyle = SHADES[visited ? 2 : 3]; ctx.fillRect(X + BW / 2 - 4, Y - GAP, 8, GAP); }
     if (def.doors && def.doors.e && visited) { ctx.fillStyle = SHADES[2]; ctx.fillRect(X + BW, Y + BH / 2 - 3, GAP, 6); }
     // 도면 표시
-    if (planned === 'bigkey' && !G.inv.bigkeys[area]) { ctx.drawImage(ITEM.bigkey, X + BW / 2 - 4, Y + 6); text(ctx, '큰 열쇠?', X + BW / 2, Y + BH - 11, 0, FONT_S, 'center'); }
+    if (planned === 'bigkey') {
+      if (G.flags.d1_inkfix) { // 잉크가 먹으로 덮은 표시
+        ctx.fillStyle = SHADES[0];
+        for (let j = -6; j <= 6; j++) for (let i = -9; i <= 9; i++) if ((i * i) / 81 + (j * j) / 36 <= 1 + ((i * 7 + j * 3) % 5) * 0.06) ctx.fillRect(X + BW / 2 + i, Y + BH / 2 + j, 1, 1);
+        ctx.fillRect(X + BW / 2 + 11, Y + BH / 2 + 4, 2, 2); ctx.fillRect(X + BW / 2 - 13, Y + BH / 2 - 5, 2, 2);
+      } else { ctx.drawImage(ITEM.bigkey, X + BW / 2 - 4, Y + 6); text(ctx, '큰 열쇠?', X + BW / 2, Y + BH - 11, 0, FONT_S, 'center'); }
+    }
     if (planned === 'boss') { text(ctx, '?!', X + BW / 2, Y + 10, 0, FONT, 'center'); }
     if (def.stairs || (def.flagTiles && G.flags[def.flagTiles[0].flag])) { ctx.fillStyle = SHADES[0]; for (let k = 0; k < 3; k++) ctx.fillRect(X + BW - 12, Y + 6 + k * 3, 8 - k * 2, 2); }
     // 지금 방

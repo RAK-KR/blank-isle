@@ -59,9 +59,9 @@ function boatScene() {
       }
       const bob = Math.round(Math.sin(t * 2) * 1.5);
       const bx = 112, by = 120 + bob;
-      ctx.drawImage(HERO.right.idle.n, bx - 6, by - 26);
       ctx.drawImage(BOAT, bx - 16, by - 13);
-      ctx.drawImage(this.inkGlow && Math.floor(t * 6) % 2 ? INK.blink : INK.a, bx + 8, by - 24 + Math.round(Math.sin(t * 5)));
+      ctx.drawImage(HERO.right.idle.n, bx - 14, by - 19);
+      ctx.drawImage(this.inkGlow && Math.floor(t * 6) % 2 ? INK.blink : INK.a, bx + 4, by - 17 + Math.round(Math.sin(t * 5)));
       // 물보라
       ctx.fillStyle = SHADES[3];
       for (let i = 0; i < 4; i++) ctx.fillRect(bx - 22 - i * 7 - (Math.floor(t * 10) % 3), by - 1 + (i % 2), 4, 1);
@@ -179,7 +179,7 @@ export const EVENTS = {
     const kid = G.spawn(new Npc(120, 16, 'kid'));
     await S.walk(kid, 120, 70, 70);
     await S.say('아이', '외지 사람이다!\n안개를 뚫고 배가 들어왔어!');
-    await S.say('아이', '할머니한테 알려야지!\n할머니 집은 마을 동쪽, 지붕 까만 집이야!');
+    await S.say('아이', '할머니한테 알려야지!\n할머니 집은 여기서 바로 위쪽,\n지붕 까만 집이야!');
     await S.walk(kid, 120, -10, 90);
     kid.dead = true;
     await S.say(null, '위 화면은 섬 지도다. 가 본 곳이 하나씩 채워진다.\n마우스나 손가락으로 위 화면에 직접 메모할 수 있다.');
@@ -210,7 +210,7 @@ export const EVENTS = {
   },
 
   async trap_chest(S, G, chest) {
-    await S.say(null, '상자 안에는 쪽지 한 장뿐이다.\n"여기가 아니다." — 선생님 글씨다.');
+    await S.say(null, '…빈 상자다?\n도면에는 분명 큰 열쇠가 있다고 적혀 있었는데.');
     S.sfx('collapse'); G.shake(1.2, 2);
     await S.wait(0.5);
     G.flags.d1_trap = true;
@@ -223,8 +223,27 @@ export const EVENTS = {
 
   async b1_landed(S, G) {
     G.flags.b1_seen = true;
+    const ink = G.ink;
+    await S.wait(0.8);
+    await S.say(null, '아래층으로 떨어졌다.\n도면 어디에도 없던 방이다.');
+    // 잉크가 위 화면 도면으로 뛰어들어 고침
+    ink.scripted = true;
+    S.sfx('ink_squeak');
+    await S.walk(ink, ink.x, ink.y - 30, 90);
+    ink.hidden = true;
+    G.flags.d1_inkfix = true;
+    S.sfx('ink');
+    await S.wait(0.4);
+    await S.say(null, '잉크가 위 화면 도면으로 뛰어들어\n2층 "큰 열쇠" 표시를 먹으로 덮어 버렸다.\n그리고 이 지하 방을 도면에 그려 넣었다.');
+    ink.hidden = false; ink.x = G.player.x; ink.y = G.player.y - 30;
+    await S.walk(ink, 120, 110, 70);
+    for (let k = 0; k < 3; k++) { S.sfx('ink_squeak'); await S.wait(0.35); }
+    const chest = G.ents.find(e => e.id === 'd1_bigkey');
+    if (chest) chest.reveal(G);
     await S.wait(0.6);
-    await S.say(null, '…선생님 도면이 틀렸다?\n이 지하 방은 도면 어디에도 없었다.');
+    ink.scripted = false;
+    await S.say(null, '잉크가 콩콩 뛴 자리에 상자가 있었다.\n…잉크는 이 탑의 진짜 모양을 알고 있는 것 같다.');
+    await S.say(null, '선생님 도면이 틀린 걸까.\n아니면, 일부러 틀리게 그린 걸까.');
   },
 
   async shop(S, G, ware) {
@@ -275,7 +294,7 @@ export const EVENTS = {
 
 // 책상 위 소포
 class Parcel extends Ent {
-  constructor(x, y) { super(x, y); this.hw = 10; this.hh = 10; this.solid = false; this.opened = false; this.layer = 1; }
+  constructor(x, y) { super(x, y); this.hw = 10; this.hh = 10; this.solid = false; this.opened = false; this.layer = -1; }
   interact(G) { if (this.opened) { G.say(null, '빈 소포 상자다.'); return true; } G.event('parcel', this); return true; }
   draw(ctx) {
     ctx.fillStyle = SHADES[0]; ctx.fillRect(this.x - 6, this.y - 9, 12, 8);
@@ -287,7 +306,7 @@ class Parcel extends Ent {
 // ================= 사람들 =================
 export const TALK = {
   async kid(S, G) {
-    if (!G.flags.met_bori) await S.say('아이', '할머니는 마을 동쪽, 지붕 까만 집에 있어!');
+    if (!G.flags.met_bori) await S.say('아이', '할머니는 지붕 까만 집에 있어!\n해변에서 올라오면 바로 보이는 집.');
     else await S.say('아이', '북쪽 바닷가에 깃발 꽂은 사람들이 왔대.\n할머니가 가까이 가지 말래.');
   },
   async bori(S, G) {

@@ -105,7 +105,7 @@ export const D1 = {
       name: '지하 보관실', doors: {}, dark: false,
       map: ['______________', '______U_______', '______________', '__X________X__', '______________', '__X________X__', '______________', '______________', '______________'],
       objs: [
-        { t: 'chest', tx: 7, ty: 6, id: 'd1_bigkey', item: 'bigkey' },
+        { t: 'hiddenchest', tx: 7, ty: 6, id: 'd1_bigkey', item: 'bigkey' },
         { t: 'enemy', k: 'bat', tx: 3, ty: 7 }, { t: 'enemy', k: 'bat', tx: 11, ty: 7 },
         { t: 'faint', tx: 12, ty: 2, text: '벽에 무언가 쓰여 있다.\n너무 희미해서 읽을 수 없다.' },
       ],

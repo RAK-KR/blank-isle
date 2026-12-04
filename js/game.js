@@ -103,6 +103,7 @@ export class Game {
         case 'flag': this.ents.push(Object.assign(new Decor(o.x, o.y, 'flag'), { layer: -1 })); break;
         case 'door': this.doors.push(o); break;
         case 'chest': { const c = new Chest(x, y, o.id, o.item); c.init(this); this.ents.push(c); break; }
+        case 'hiddenchest': { const c = new Chest(x, y, o.id, o.item, { hidden: true }); c.noClear = true; c.init(this); this.ents.push(c); break; }
         case 'clearchest': { const c = new Chest(x, y, o.id, o.item, { hidden: true }); c.init(this); this.ents.push(c); break; }
         case 'trapchest': { const c = new Chest(x, y, o.id, null, { trap: true }); c.init(this); if (!c.opened) this.ents.push(c); break; }
         case 'piece': if (!this.flags['got_' + o.id]) this.ents.push(new Pickup(x, y, 'piece', { id: o.id })); break;
@@ -243,8 +244,10 @@ export class Game {
     const p = this.player;
     const to = new Room(nid, this.flags);
     const np = { x: p.x, y: p.y };
-    if (dir === 'w') np.x = RW - 8; if (dir === 'e') np.x = 8;
-    if (dir === 'n') np.y = RH - 4; if (dir === 's') np.y = p.hh + 6;
+    // 던전은 문 칸(가장자리 한 칸) 안쪽에 내려놓아야 닫히는 문에 끼지 않음
+    const inset = to.dungeon ? 18 : 0;
+    if (dir === 'w') np.x = RW - 8 - inset; if (dir === 'e') np.x = 8 + inset;
+    if (dir === 'n') np.y = RH - 4 - inset; if (dir === 's') np.y = p.hh + 6 + inset;
     this.trans = { dir, from: this.room, to, t: 0, dur: 0.55, p0: { x: p.x, y: p.y }, p1: np };
     p.rope = null; p.ropeLock = false;
     this.ents = this.ents.filter(e => e instanceof Decor);
@@ -355,7 +358,7 @@ export class Game {
     if (left) return;
     // 방 정리됨
     let opened = false;
-    for (const c of this.ents) if (c instanceof Chest && c.hidden) { c.reveal(this); opened = true; }
+    for (const c of this.ents) if (c instanceof Chest && c.hidden && !c.noClear) { c.reveal(this); opened = true; }
     const r = this.room;
     if (r.def.guard) this.flags[r.def.guard] = true;
     for (const d of Object.values(r.doors)) if (d.type === 'shut' && !d.open && !r.def.boss) { d.open = true; opened = true; }
