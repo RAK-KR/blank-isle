@@ -19,7 +19,7 @@ export const INTERIORS = {
     objs: [{ t: 'npc', id: 'bori', tx: 8, ty: 4 }],
   },
   'in:cave': {
-    name: '절벽 속 굴', music: 'cliff', dark: true, cave: true, exit: { to: 'ow:0,4', x: 120, y: 40 },
+    name: '절벽 속 굴', music: 'cliff', dark: true, cave: true, exit: { to: 'ow:0,4', x: 120, y: 80 },
     map: [
       '########Q#######',
       '#___##_____#___#',
@@ -62,6 +62,27 @@ export const INTERIORS = {
       { t: 'ware', tx: 10, ty: 4, id: 'soldout', price: 0, name: '방패', desc: '다음 배가 들어오면 들여놓을게.' },
     ],
   },
+  'in:tent': {
+    name: '감찰관 천막', music: 'camp', camp: true,
+    map: [
+      'IIIIIIIIIIIIIIII',
+      'IIIIIIIIIIIIIIII',
+      'IKKHHHHHHHHHKKKI',
+      'IHHHHHHHHHHHHHHI',
+      'IHHHHHkkkHHHHHHI',
+      'IHHHHHHRRHHHHHHI',
+      'IHkkHHHRRHHHHkHI',
+      'IHHHHHHRRHHHHHHI',
+      'IHHHHHHRRHHHHHHI',
+      'IHHHHHHHHHHHHHHI',
+      'IIIIIIIEEIIIIIII',
+    ],
+    exit: { to: 'ow:3,0', x: 120, y: 80 },
+    objs: [
+      { t: 'copymap', tx: 7, ty: 4 },
+      { t: 'papers', tx: 2, ty: 6 },
+    ],
+  },
   'in:mira': {
     name: '필사방', music: 'village',
     map: [
@@ -79,7 +100,8 @@ export const INTERIORS = {
     ],
     exit: { to: 'ow:3,6', x: 168, y: 78 },
     objs: [
-      { t: 'npc', id: 'mira', tx: 8, ty: 5 },
+      { t: 'npc', id: 'mira', tx: 8, ty: 5, unless: 'camp_done' },
+      { t: 'mironote', tx: 8, ty: 4, if: 'camp_done' },
       { t: 'sign', tx: 2, ty: 6, text: '베끼다 만 지도가 잔뜩 쌓여 있다.\n잉크 냄새가 섬의 먹과 조금 다르다.' },
     ],
   },

@@ -1,6 +1,6 @@
 // 상자, 항아리, 미는 돌, 표지판, 주울 것, 장식들
 import { Ent, collides } from './entity.js';
-import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE, SWITCH, GATE, ARCHIVE, WOODBLOCK, LEVER, PRESSHOUSE, makePlate } from '../gfx/sprites.js';
+import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE, SWITCH, GATE, ARCHIVE, WOODBLOCK, LEVER, PRESSHOUSE, makePlate, TENT, DESKMAP, PAPERS } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 import { sfx } from '../core/audio.js';
 
@@ -170,6 +170,8 @@ export class Decor extends Ent {
     else if (k === 'tower') ctx.drawImage(TOWER, this.x, this.y);
     else if (k === 'archive') ctx.drawImage(ARCHIVE, this.x, this.y);
     else if (k === 'presshouse') ctx.drawImage(PRESSHOUSE, this.x, this.y);
+    else if (k === 'tent') ctx.drawImage(TENT.small, this.x, this.y);
+    else if (k === 'tentbig') ctx.drawImage(TENT.big, this.x, this.y);
     else if (k === 'boat') ctx.drawImage(BOAT, Math.round(this.x - 16), Math.round(this.y - 13 + Math.round(Math.sin(this.t * 2))));
     else if (k === 'flag') { const f = Math.floor(this.t * 3) % 2; ctx.drawImage(FLAG, this.x, this.y + f, FLAG.width, FLAG.height - f); }
   }
@@ -260,4 +262,36 @@ export class MiraSign extends Sign {
     super.draw(ctx, G);
     if (G && G.flags.rain_done) { ctx.fillStyle = '#306230'; ctx.fillRect(Math.round(this.x - 5), Math.round(this.y - 16), 10, 4); ctx.fillRect(Math.round(this.x - 3), Math.round(this.y - 12), 6, 3); }
   }
+}
+
+// ---------- 2막 중반: 캠프 ----------
+/** 대륙 먹으로 쓴 표지판: 비를 맞아 번져 있음 */
+export class SmudgeSign extends Sign {
+  constructor(x, y, text) { super(x, y, text, 'sign'); }
+  interact(G) {
+    G.say(null, this.text);
+    if (G.ink && !G.flags.smudge_said) { G.flags.smudge_said = true; G.ink.setEmote('?', 1.6); G.toast('미라 집 앞 표지판도 이렇게 번져 있었다.'); }
+    return true;
+  }
+  draw(ctx, G) {
+    super.draw(ctx, G);
+    ctx.fillStyle = '#306230'; ctx.fillRect(Math.round(this.x - 5), Math.round(this.y - 16), 10, 4); ctx.fillRect(Math.round(this.x - 1), Math.round(this.y - 12), 5, 3);
+  }
+}
+/** 책상 위 지도 (사본) */
+export class CopyMap extends Ent {
+  constructor(x, y) { super(x, y - 4); this.hw = 8; this.hh = 10; this.layer = 1; }
+  interact(G) { G.event('copy_found'); return true; }
+  draw(ctx) { ctx.drawImage(DESKMAP, Math.round(this.x - 9), Math.round(this.y - 13)); }
+}
+export class Papers extends Ent {
+  constructor(x, y) { super(x, y - 4); this.hw = 8; this.hh = 10; this.layer = 1; }
+  interact(G) { G.event('camp_papers'); return true; }
+  draw(ctx) { ctx.drawImage(PAPERS, Math.round(this.x - 8), Math.round(this.y - 12)); }
+}
+/** 미라가 남긴 쪽지 */
+export class MiraNote extends Ent {
+  constructor(x, y) { super(x, y - 4); this.hw = 8; this.hh = 10; this.layer = 1; }
+  interact(G) { G.event('mira_note'); return true; }
+  draw(ctx) { ctx.fillStyle = SHADES[0]; ctx.fillRect(Math.round(this.x - 5), Math.round(this.y - 10), 10, 7); ctx.fillStyle = SHADES[3]; ctx.fillRect(Math.round(this.x - 4), Math.round(this.y - 9), 8, 5); ctx.fillStyle = SHADES[1]; ctx.fillRect(Math.round(this.x - 3), Math.round(this.y - 8), 6, 1); ctx.fillRect(Math.round(this.x - 3), Math.round(this.y - 6), 4, 1); }
 }

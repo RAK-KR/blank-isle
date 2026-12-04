@@ -123,6 +123,10 @@ export class Ink extends Ent {
         if (e.dead) continue;
         const r = e.rect();
         if (!(box[0] < r[2] && box[2] > r[0] && box[1] < r[3] && box[3] > r[1])) continue;
+        if (e.inkHit) {
+          if (e.inkHit(G)) this.setEmote('!', 1); else this.setEmote('?', 0.8);
+          this.mode = 'stop'; this.stopT = 0.8; this.z = 0; return;
+        }
         if (e.inkSwitch && !e.pressed) {
           this.x = e.x; this.y = e.y - 1; e.press(G); this.setEmote('!', 1); this.mode = 'stop'; this.stopT = 0.9; this.z = 0; return;
         }

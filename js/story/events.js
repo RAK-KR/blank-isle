@@ -3,7 +3,7 @@ import { ITEM, INK, NPC, BOAT, TILE, HERO } from '../gfx/sprites.js';
 import { Npc, Chest, Pickup } from '../actors/objects.js';
 import { Ent, moveBox } from '../actors/entity.js';
 import { spawnFx, clearFx } from '../core/fx.js';
-import { memoSnapshot, addInkMark } from '../map/topscreen.js';
+import { memoSnapshot, addInkMark, copyInk } from '../map/topscreen.js';
 import { SHADES } from '../core/palette.js';
 import { stopMusic } from '../core/audio.js';
 
@@ -467,7 +467,138 @@ export const EVENTS = {
     await S.walk(ink, p.x - 12, p.y - 2, 90); ink.scripted = false;
     await S.say(null, '잉크가 위 화면 북쪽 바닷가에\n동그라미를 쳤다.');
     G.save();
-    await S.say(null, '2막 전반은 여기까지입니다.\n측량국 캠프 잠입은\n다음 업데이트에서 이어집니다.');
+    await S.say(null, '인쇄소 앞에서 북쪽으로\n오솔길이 나 있었다.');
+  },
+
+  // ================= 2막 중반: 측량국 캠프 =================
+  async north_wall(S, G) {
+    await S.say(null, '길 한가운데 먹 벽이 서 있다.\n인쇄소에서 본 것과 같은 먹이다.');
+    if (G.ink) G.ink.setEmote('!', 1.4);
+    if (!G.inv.eraser) await S.say(null, '이대로는 지나갈 수 없다.');
+  },
+  async north_coast(S, G) {
+    G.flags.north_coast_seen = true;
+    await S.wait(0.4);
+    await S.say(null, '바닷가 너머로 천막들이 보인다.\n측량국 깃발이 바람에 펄럭인다.');
+    G.ink.fear = true; G.ink.setEmote('sweat', 1.6);
+    await S.say(null, '잉크가 솔 다리 뒤로 숨었다.');
+    G.ink.fear = false;
+  },
+  async camp_first(S, G) {
+    G.flags.camp_first = true;
+    await S.wait(0.4);
+    await S.say(null, '측량국 전진 캠프다.\n울타리 문을 창병 둘이 지키고 있다.');
+    await S.say(null, '창병 앞 바닥의 점 무늬가\n창병이 보고 있는 곳이다.\n저 안에 들어가면 들킨다.');
+    G.ink.setEmote('…', 1.6);
+  },
+  async copy_found(S, G) {
+    const f = G.flags;
+    if (!f.mira_copy_memo) f.mira_copy_memo = memoSnapshot();
+    if (f.copy_seen) {
+      G.topPage = 'copy';
+      await S.say(null, '솔의 지도 사본이다.\n잉크가 새까맣게 덧칠해 놓았다.');
+      if (!f.papers_seen) await S.say(null, '옆 책상의 서류도 살펴보자.');
+      return;
+    }
+    f.copy_seen = true;
+    await S.say(null, '책상 위에 섬 지도가 펼쳐져 있다.\n…어디서 많이 본 지도다.');
+    G.topPage = 'copy'; S.sfx('page');
+    await S.wait(0.9);
+    const n = copyInk();
+    if (n > 30) await S.say(null, '위 화면 지도에 적은 메모까지\n획 하나 틀리지 않고 베껴져 있다.');
+    else await S.say(null, '가 본 길이 빠짐없이 옮겨져 있다.\n솔의 지도책을 그대로 베낀 것이다.');
+    await S.say(null, '구석에 작은 글씨.\n"필사 — M. 측량국 제출용."');
+    const ink = G.ink, p = G.player;
+    ink.scripted = true; ink.fear = false; ink.setEmote('!', 1.2); S.sfx('ink_squeak');
+    await S.walk(ink, ink.x, ink.y - 30, 110);
+    ink.hidden = true; S.sfx('scribble');
+    addInkMark({ view: 'copy', kind: 'hatch', x: 110, y: 80, rx: 104, ry: 62, seed: 7 });
+    await S.wait(0.6); S.sfx('scribble');
+    await S.wait(0.4); S.sfx('scribble');
+    await S.wait(1.4);
+    ink.hidden = false; ink.x = p.x; ink.y = p.y - 30;
+    await S.walk(ink, p.x - 12, p.y - 2, 90); ink.scripted = false;
+    await S.say(null, '잉크가 사본 위를 새까맣게\n덧칠해 버렸다.');
+    if (f.papers_seen) await EVENTS.tent_escape(S, G);
+    else await S.say(null, '옆 책상에도 서류가 쌓여 있다.');
+  },
+  async camp_papers(S, G) {
+    const f = G.flags;
+    await S.say(null, '서류 더미. 글씨가 전부 번져 있다.\n천막 틈으로 빗물이 샌 모양이다.');
+    if (f.papers_seen) return;
+    f.papers_seen = true;
+    await S.say(null, '번진 글씨 사이로 몇 글자가 겨우 보인다.\n"…견습… 계약 없음…\n…지도책은 밤에…"');
+    await S.say(null, '맨 아래 서명만은 또렷하다.\n"보고자: 필사가 미라"');
+    G.ink.setEmote('?', 1.6);
+    await S.say(null, '미라 집 앞 표지판도\n이렇게 번져 있었다.');
+    if (f.copy_seen) await EVENTS.tent_escape(S, G);
+    else await S.say(null, '가운데 책상에 지도가 펼쳐져 있다.');
+  },
+  async tent_escape(S, G) {
+    const f = G.flags, p = G.player, ink = G.ink;
+    await S.wait(0.5);
+    S.sfx('door');
+    await S.say(null, '천막 밖에서 발소리가 다가온다!');
+    await S.say('바스크', '…사본은 책상 위에 두었겠지.');
+    await S.say('측량국 창병', '예. 필사가가 새벽에 가져왔습니다.');
+    ink.fear = true; ink.setEmote('sweat', 2);
+    await S.say(null, '솔은 천막 뒤쪽 자락을 들추고\n밖으로 기어 나갔다.');
+    ink.scripted = true;
+    S.walk(ink, 176, 44, 90);
+    await S.walk(p, 184, 50, 80);
+    ink.scripted = false; ink.fear = false;
+    f.camp_escaped = true;
+    G.topPage = null;
+    await S.fade(1, 0.5);
+    G.enterRoom('ow:4,1', 40, 100);
+    p.dir = 'right';
+    await S.fade(-1, 0.5);
+  },
+  async haro_meet(S, G) {
+    const f = G.flags;
+    f.met_haro = true;
+    await S.wait(0.5);
+    await S.say('하로', '어이, 꼬마!\n측량국 천막에서 기어 나오다니\n간도 크구나.');
+    await S.say('하로', '나는 뱃사공 하로다.\n할멈 심부름으로 고기 잡으러 왔지.');
+    const c = await S.ask('하로', '그놈들 오기 전에 마을로 가자.\n타라!', ['타요', '조금 있다가']);
+    if (c === 0) await EVENTS.boat_ride(S, G, 'ow:4,7', 104, 108);
+  },
+  async boat_ride(S, G, to, x, y) {
+    await S.fade(1, 0.6);
+    S.sfx('splash');
+    await S.wait(0.6);
+    G.enterRoom(to, x, y);
+    G.player.dir = 'up';
+    S.banner(to === 'ow:4,7' ? '남쪽 해변' : '캠프 뒤 바위 해안', 1.6);
+    await S.fade(-1, 0.6);
+    if (to === 'ow:4,7' && !G.flags.camp_done) {
+      G.flags.camp_done = true; G.save();
+      await S.say('하로', '다 왔다.\n그 까만 녀석이랑 잘 다녀라.');
+      await S.say(null, '…미라를 만나 봐야겠다.');
+    }
+  },
+  async mira_gone(S, G) {
+    G.flags.mira_gone_seen = true;
+    await S.wait(0.4);
+    await S.say(null, '필사방이 텅 비어 있다.\n책상 위에 쪽지가 한 장 놓여 있다.');
+  },
+  async mira_note(S, G) {
+    const f = G.flags;
+    await S.say('쪽지', '"솔에게. 급한 일로 잠시 떠나요.\n지도는 잘 간수해요. 정말로요.\n— 미라"');
+    if (f.mira_note_done) return;
+    f.mira_note_done = true;
+    await S.say(null, '이 쪽지의 글씨는 번지지 않았다.\n…비를 맞지 않았을 뿐이다.');
+    const ink = G.ink, p = G.player;
+    ink.scripted = true; ink.setEmote('!', 1.2); S.sfx('ink_squeak');
+    await S.walk(ink, ink.x, ink.y - 30, 100);
+    ink.hidden = true; S.sfx('scribble');
+    addInkMark({ view: 'ow', kind: 'circle', x: 240, y: 55, rx: 15, ry: 12, seed: 4 });
+    await S.wait(1.4);
+    ink.hidden = false; ink.x = p.x; ink.y = p.y - 30;
+    await S.walk(ink, p.x - 12, p.y - 2, 90); ink.scripted = false;
+    await S.say(null, '잉크가 위 화면 동쪽 곶에\n동그라미를 쳤다.\n어부가 말한, 밤마다 깜빡이는 등대다.');
+    G.save();
+    await S.say(null, '2막 중반은 여기까지입니다.\n등대곶과 던전 4는\n다음 업데이트에서 이어집니다.');
   },
 
   async archive_enter(S, G, door) {
@@ -589,7 +720,10 @@ export const TALK = {
       return;
     }
     if (f.slept) {
-      if (f.boss_d3) await S.say('할멈', '북쪽 바닷가에 측량국 천막이 늘었더구나.\n…조심하거라.');
+      if (f.camp_done) {
+        await S.say('할멈', '미라 말이냐? 새벽에 짐을 싸서\n북쪽으로 가더구나. 인사도 없이.');
+        await S.say('할멈', '…동쪽 곶 등대 가는 길도\n이상한 먹 벽이 막고 있다지.\n그 벽, 그레이가 그린 것일 게다.');
+      } else if (f.boss_d3) await S.say('할멈', '북쪽 바닷가에 측량국 천막이 늘었더구나.\n인쇄소 앞에서 북쪽으로 길이 있다.\n…조심하거라.');
       else await S.say('할멈', '붉은 절벽은 측량탑에서 더 서쪽이다.\n절벽 굴은 깜깜하니 등불을 챙기거라.');
       const c = await S.ask('할멈', '피곤하면 자고 가도 된다.', ['잔다', '괜찮아요']);
       if (c === 0) await EVENTS.sleep(S, G, false);
@@ -608,6 +742,7 @@ export const TALK = {
       await S.say('미라', '어머, 대륙 사람이네요!\n저도 반년 전에 배가 부서져서\n여기 눌러살아요. 필사가 미라예요.');
       await S.say('미라', '이 마을, 저는 "먹골"이라고 불러요.\n섬 사람들은 이름을 안 붙이지만,\n이름이 없으면 불편하잖아요?');
     }
+    if (f.slept && !f.camp_done) { await S.say('미라', '어젯밤 비 대단했죠?\n저는 초저녁부터 푹 잤어요.'); if (G.ink) G.ink.setEmote('…', 1.6); return; }
     if (f.mira_copied) { await S.say('미라', '베껴 둔 지도는 잘 보관하고 있어요.\n걱정 마요. 아무한테도 안 보여 줄게요.'); return; }
     const c = await S.ask('미라', '지도는 잃어버리면 끝이에요.\n제가 한 부 베껴 둘게요. 공짜로요!', ['부탁해요', '괜찮아요']);
     if (c === 0) {
@@ -619,6 +754,16 @@ export const TALK = {
     } else {
       await S.say('미라', '그래요? 마음 바뀌면 언제든 와요.');
     }
+  },
+  async haro(S, G) {
+    const f = G.flags;
+    if (G.room.id === 'ow:4,7') {
+      const c = await S.ask('하로', '캠프 뒤 해안까지 태워 줄까?', ['타요', '괜찮아요']);
+      if (c === 0) await EVENTS.boat_ride(S, G, 'ow:4,1', 40, 100);
+      return;
+    }
+    const c = await S.ask('하로', f.camp_done ? '마을로 돌아갈 테냐?' : '마을까지 태워 줄까?', ['타요', '조금 있다가']);
+    if (c === 0) await EVENTS.boat_ride(S, G, 'ow:4,7', 104, 108);
   },
   async shop(S) {
     await S.say('가게 주인', '어서 와.\n물건은 계산대 위에 있어.\n앞에 서서 Z 버튼.');

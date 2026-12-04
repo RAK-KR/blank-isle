@@ -13,10 +13,11 @@ import { ENEMY_KINDS } from './actors/enemies.js';
 import { Boar } from './actors/boss_boar.js';
 import { Queen } from './actors/boss_queen.js';
 import { Giant } from './actors/boss_giant.js';
+import { Guard, Cans } from './actors/guard.js';
 import { drawDark } from './world/light.js';
 import { BAYER } from './world/bayer.js';
 import { LAMP_R } from './items/lamp.js';
-import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, DoorVine, InkSwitch, Gate, WoodBlock, Plate, Lever, MiraSign } from './actors/objects.js';
+import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, DoorVine, InkSwitch, Gate, WoodBlock, Plate, Lever, MiraSign, SmudgeSign, CopyMap, Papers, MiraNote } from './actors/objects.js';
 import { overlap } from './actors/entity.js';
 import { Dialog } from './story/dialog.js';
 import { EVENTS, TALK, ITEM_INFO } from './story/events.js';
@@ -99,6 +100,7 @@ export class Game {
     clearFx('room');
     const at = (tx, ty) => [tx * 16 + 8, ty * 16 + 15];
     for (const o of d.objs || []) {
+      if ((o.unless && this.flags[o.unless]) || (o.if && !this.flags[o.if])) continue;
       const [x, y] = o.tx !== undefined ? at(o.tx, o.ty) : [o.x, o.y];
       switch (o.t) {
         case 'npc': this.ents.push(new Npc(x, y, o.id)); break;
@@ -120,6 +122,13 @@ export class Game {
         case 'lever': { const lv = new Lever(x, y, o.idx); if (d.leverPuzzle && this.flags[d.leverPuzzle.flag] && lv.idx === d.leverPuzzle.answer) lv.down = true; this.ents.push(lv); break; }
         case 'mirasign': this.ents.push(new MiraSign(x, y)); break;
         case 'presshouse': this.ents.push(Object.assign(new Decor(o.x, o.y, 'presshouse'), { layer: -1 })); break;
+        case 'tent': case 'tentbig': this.ents.push(Object.assign(new Decor(o.x, o.y, o.t), { layer: -1 })); break;
+        case 'guard': this.ents.push(new Guard(x, y, o)); break;
+        case 'cans': this.ents.push(new Cans(x, y)); break;
+        case 'smudge': this.ents.push(new SmudgeSign(x, y, o.text)); break;
+        case 'copymap': this.ents.push(new CopyMap(x, y)); break;
+        case 'papers': this.ents.push(new Papers(x, y)); break;
+        case 'mironote': this.ents.push(new MiraNote(x, y)); break;
         case 'clearchest': { const c = new Chest(x, y, o.id, o.item, { hidden: true }); c.init(this); this.ents.push(c); break; }
         case 'trapchest': { const c = new Chest(x, y, o.id, null, { trap: true }); c.init(this); if (!c.opened) this.ents.push(c); break; }
         case 'piece': if (!this.flags['got_' + o.id]) this.ents.push(new Pickup(x, y, 'piece', { id: o.id })); break;
@@ -183,6 +192,10 @@ export class Game {
       : r.area === 'ow' && f.boss_d2 && !f.act1_done && !f.act1_rub && this.inv.westMap ? 'act1_rub'
       : f.act1_done && !f.rain_seen && ['ow:3,6', 'ow:4,6', 'ow:4,7', 'ow:3,7'].includes(r.id) ? 'rain_start'
       : r.area === 'd3' && !f.d3_first ? 'd3_first'
+      : r.id === 'ow:1,1' && !f.north_coast_seen ? 'north_coast'
+      : r.id === 'ow:2,1' && !f.camp_first ? 'camp_first'
+      : r.id === 'ow:4,1' && f.camp_escaped && !f.met_haro ? 'haro_meet'
+      : r.id === 'in:mira' && f.camp_done && !f.mira_gone_seen ? 'mira_gone'
       : null;
     if (ev) this.event(ev);
   }
@@ -219,6 +232,11 @@ export class Game {
     if (this.ink) this.ink.update(this, dt);
     for (const e of this.ents) if (!e.dead) e.update(this, dt);
     this.ents = this.ents.filter(e => !e.dead);
+    if (this.ink && this.room.def.camp && !this.ink.scripted) {   // 측량국 사람 가까이에서는 떪
+      const p2 = this.player;
+      this.ink.fear = this.ents.some(e => e.guard && Math.hypot(e.x - p2.x, e.y - p2.y) < 96);
+    } else if (this.ink && this.inkCampFear) this.ink.fear = false;
+    this.inkCampFear = !!(this.room.def.camp);
     if (this.mode !== 'play') return;
 
     if (!this.busy) this.checkTouches();
@@ -502,6 +520,33 @@ export class Game {
       }
     } });
   }
+  /** 창병에게 들킴: 그 방 입구로 쫓겨남 */
+  caughtBy(g) {
+    if (this.caught || this.busy || this.mode !== 'play') return;
+    this.caught = true;
+    const n = this.flags.caught_n = (this.flags.caught_n || 0) + 1;
+    sfx('alert'); this.player.moving = false;
+    const lines = ['거기 누구냐!', '꼬마? 여기서 뭐 하는 거냐!', '또 너냐! 나가!'];
+    this.run(async S => {
+      try {
+        await S.wait(0.4);
+        await S.say('측량국 창병', lines[Math.min(n, 3) - 1]);
+        if (n === 1) await S.say(null, '솔은 목덜미를 잡혀 끌려 나왔다.');
+        const e = this.entry;
+        await S.fade(1, 0.3);
+        this.enterRoom(e.room, e.x, e.y);
+        await S.fade(-1, 0.3);
+        if (this.ink && !this.ink.hidden && !this.flags.ink_caught_hint) {
+          this.flags.ink_caught_hint = true;
+          this.ink.setEmote('!', 1.6); sfx('ink_squeak');
+          this.toast('잉크가 바닥의 점 무늬를 가리킨다.');
+        } else if (this.room.id === 'ow:2,1' && n >= 2 && !this.flags.ink_gap_hint && this.ink) {
+          this.flags.ink_gap_hint = true; this.ink.setEmote('!', 1.6); sfx('ink_squeak');
+          this.toast('잉크가 목책 아래 틈을 자꾸 쳐다본다.');
+        }
+      } finally { this.caught = false; }
+    });
+  }
   raining() { return !!this.flags.raining && this.room && this.room.area === 'ow'; }
 
   lights() {
@@ -723,6 +768,7 @@ export class Game {
       list.push(this.player);
       if (this.ink && !this.ink.hidden) list.push(this.ink);
       list.sort((a, b) => (a.layer - b.layer) || (a.y - b.y));
+      for (const e of list) if (e.drawUnder) e.drawUnder(ctx, this);   // 창병 시야
       if (this.inv.lamp) this.room.drawBridges(ctx, 0, 0, this.player.x, this.player.y - 6, LAMP_R - 4);
       for (const e of list) e.draw(ctx, this);
       ctx.restore();
