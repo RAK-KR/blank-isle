@@ -1,13 +1,13 @@
 // 상자, 항아리, 미는 돌, 표지판, 주울 것, 장식들
 import { Ent, collides } from './entity.js';
-import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE, SWITCH, GATE, ARCHIVE, WOODBLOCK, LEVER, PRESSHOUSE, makePlate, TENT, DESKMAP, PAPERS } from '../gfx/sprites.js';
+import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE, SWITCH, GATE, ARCHIVE, WOODBLOCK, LEVER, PRESSHOUSE, makePlate, TENT, DESKMAP, PAPERS, LIGHTHOUSE } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 import { sfx } from '../core/audio.js';
 
 const D = (ctx, img, x, y) => ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1));
 
 // ---------- 주울 것 ----------
-const PICK_IMG = { ink: 'ink', ink5: 'ink5', heart: 'heart', key: 'key', bigkey: 'bigkey', piece: 'piece', container: 'container', vine: 'vine', scale: 'scale', woodchip: 'woodchip' };
+const PICK_IMG = { ink: 'ink', ink5: 'ink5', heart: 'heart', key: 'key', bigkey: 'bigkey', piece: 'piece', container: 'container', vine: 'vine', scale: 'scale', woodchip: 'woodchip', feather: 'feather' };
 export class Pickup extends Ent {
   constructor(x, y, kind, opts = {}) {
     super(x, y);
@@ -27,7 +27,7 @@ export class Pickup extends Ent {
   draw(ctx, G) {
     if (this.life < 2 && Math.floor(this.t * 10) % 2) return;
     const img = ITEM[PICK_IMG[this.kind]];
-    const bob = this.kind === 'container' || this.kind === 'bigkey' || this.kind === 'piece' || this.kind === 'scale' || this.kind === 'woodchip' ? Math.round(Math.sin(this.t * 3) * 1.5) : 0;
+    const bob = this.kind === 'container' || this.kind === 'bigkey' || this.kind === 'piece' || this.kind === 'scale' || this.kind === 'woodchip' || this.kind === 'feather' ? Math.round(Math.sin(this.t * 3) * 1.5) : 0;
     D(ctx, img, this.x, this.y - this.z + bob);
   }
 }
@@ -171,6 +171,7 @@ export class Decor extends Ent {
     else if (k === 'archive') ctx.drawImage(ARCHIVE, this.x, this.y);
     else if (k === 'presshouse') ctx.drawImage(PRESSHOUSE, this.x, this.y);
     else if (k === 'tent') ctx.drawImage(TENT.small, this.x, this.y);
+    else if (k === 'lighthouse') ctx.drawImage(LIGHTHOUSE, this.x, this.y);
     else if (k === 'tentbig') ctx.drawImage(TENT.big, this.x, this.y);
     else if (k === 'boat') ctx.drawImage(BOAT, Math.round(this.x - 16), Math.round(this.y - 13 + Math.round(Math.sin(this.t * 2))));
     else if (k === 'flag') { const f = Math.floor(this.t * 3) % 2; ctx.drawImage(FLAG, this.x, this.y + f, FLAG.width, FLAG.height - f); }

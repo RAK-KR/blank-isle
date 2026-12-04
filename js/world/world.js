@@ -4,12 +4,13 @@ import { INTERIORS } from './rooms/interiors.js';
 import { D1 } from './rooms/dungeon1.js';
 import { D2 } from './rooms/dungeon2.js';
 import { D3 } from './rooms/dungeon3.js';
+import { D4 } from './rooms/dungeon4.js';
 import { tileInfo } from './tiles.js';
 import { TILE, BIGTREE, SMALLTREE, BUSH, ROCK, POST, cv, DOOR_LOCK, DOOR_BOSS, FLAME } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 
 export const TS = 16, COLS = 16, ROWS = 11, RW = COLS * TS, RH = ROWS * TS;
-export const DUNGEONS = { d1: D1, d2: D2, d3: D3 };
+export const DUNGEONS = { d1: D1, d2: D2, d3: D3, d4: D4 };
 
 /** 방 id → { area, key, floor, gx, gy } */
 export function parseId(id) {
@@ -61,6 +62,7 @@ export class Room {
         g.push(row.split(''));
       }
       for (const dir of Object.keys(d.doors || {})) for (const [c, r] of DOOR_CELLS[dir]) g[r][c] = '_';
+      for (const c of d.windows || []) g[0][c] = 'y';     // 바람이 드는 창
     } else {
       g = d.map.map(r => r.split(''));
     }
@@ -237,6 +239,10 @@ export class Room {
         case 'stake': x.drawImage(TILE.stake, X, Y); break;
         case 'stakegap': x.drawImage(TILE.stakegap, X, Y); break;
         case 'crate': x.drawImage(TILE.crate, X, Y); break;
+        case 'fogstep': x.drawImage(TILE.fogstep, X, Y); break;
+        case 'penbridge': x.drawImage(TILE.penbridge, X, Y); break;
+        case 'penwall': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.penwall, X, Y); break;
+        case 'window': x.drawImage(TILE.window, X, Y); break;
         case 'filled': x.drawImage(TILE.floor[0], X, Y); P(1, X, Y, 16, 16); P(2, X + 1, Y + 1, 14, 14); for (let j = 3; j < 15; j += 3) P(1, X + 2, Y + j, 12, 1); P(0, X + 5, Y + 5, 2, 5); P(0, X + 5, Y + 5, 5, 2); break;
         case 'hole': x.drawImage(TILE.hole, X, Y); break;
         case 'web': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.web, X, Y); break;

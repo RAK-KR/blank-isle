@@ -75,6 +75,7 @@ export class Player extends Ent {
       if (it === 'lamp') { useLamp(G, this); return; }
       if (it === 'eraser') { if (!(this.eraseT > 0)) useEraser(G, this); return; }
       if (it === 'inkcmd') { if (G.ink) G.ink.command(G); return; }
+      if (it === 'pen') { G.usePen(); return; }
       if (!it) G.toast('비어 있는 칸이다. 메뉴(Enter)에서 도구를 고르자.');
     }
     if (this.ropeLock) { this.moving = false; return; }
@@ -103,7 +104,7 @@ export class Player extends Ent {
 
     // 구덩이
     const ft = G.room.info(Math.floor(this.x / 16), Math.floor((this.y - 3) / 16));
-    if (ft && ft.pit && !this.pulled && !(ft.bridge && G.inv.lamp)) { this.startFall(G); return; }
+    if (ft && ft.pit && !this.pulled && !(ft.bridge && G.inv.lamp) && !(ft.fogstep && G.fogThick)) { this.startFall(G); return; }
   }
 
   startFall(G) {

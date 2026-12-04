@@ -1,6 +1,6 @@
 // 필드·던전 적
 import { Ent, moveBox, DIRS } from './entity.js';
-import { MUSH, BIGMUSH, ROCKY, BEETLE, BAT, STAR, FROG, SPIDER, PAGE, CRAB, SLIME, BIGSLIME } from '../gfx/sprites.js';
+import { MUSH, BIGMUSH, ROCKY, BEETLE, BAT, STAR, FROG, SPIDER, PAGE, CRAB, SLIME, BIGSLIME, JELLY, JELLYQ } from '../gfx/sprites.js';
 import { sfx } from '../core/audio.js';
 
 const D = (ctx, img, x, y) => ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1));
@@ -279,4 +279,34 @@ export class BigSlime extends Enemy {
   sprite() { const f = BIGSLIME[this.size]; return f[this.go > 0 ? 1 : 0]; }
 }
 
-export const ENEMY_KINDS = { mush: Mush, bigmush: BigMush, rocky: Rocky, beetle: Beetle, bat: Bat, frog: Frog, spider: Spider, crab: Crab, slime: Slime, bigslime: BigSlime };
+// ---------- 안개 해파리: 구덩이 위로 둥둥, 천천히 다가옴 ----------
+export class Jelly extends Enemy {
+  constructor(x, y) { super(x, y); this.hp = 2; this.hw = 5; this.hh = 9; this.fly = true; this.ph = Math.random() * 6; }
+  update(G, dt) {
+    if (this.baseUpdate(G, dt)) return;
+    const p = G.player, dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy) || 1, sp = 18 + Math.sin(this.t * 2 + this.ph) * 10;
+    moveBox(G, this, dx / d * sp * dt + Math.sin(this.t * 1.3 + this.ph) * 12 * dt, dy / d * sp * dt, this.moveOpts);
+  }
+  roped(G) { sfx('clink'); return 'bounce'; }
+  sprite() { return JELLY[Math.floor(this.t * 3) % 2]; }
+}
+/** 해파리 여왕 (중간 보스): 맞을 때마다 작은 해파리를 하나씩 내놓음 */
+export class JellyQueen extends Enemy {
+  constructor(x, y) { super(x, y); this.hp = 9; this.maxHp = 9; this.hw = 11; this.hh = 20; this.fly = true; this.contact = 2; this.weight = 4; this.dropTable = 'big'; }
+  update(G, dt) {
+    if (this.baseUpdate(G, dt)) return;
+    const p = G.player, dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy) || 1, sp = 22 + (9 - this.hp) * 3;
+    moveBox(G, this, dx / d * sp * dt + Math.cos(this.t * 1.1) * 20 * dt, dy / d * sp * dt, this.moveOpts);
+  }
+  hurt(G, dmg, fx, fy) {
+    const ok = super.hurt(G, dmg, fx, fy, 90);
+    if (ok && !this.dead && G.ents.filter(e => e instanceof Jelly && !e.dead).length < 4) {
+      const j = new Jelly(this.x + (Math.random() - 0.5) * 20, this.y - 4); G.spawn(j); G.poof(j.x, j.y - 6);
+    }
+    return ok;
+  }
+  roped(G) { sfx('clink'); return 'bounce'; }
+  sprite() { return JELLYQ[Math.floor(this.t * 2) % 2]; }
+}
+
+export const ENEMY_KINDS = { mush: Mush, bigmush: BigMush, rocky: Rocky, beetle: Beetle, bat: Bat, frog: Frog, spider: Spider, crab: Crab, slime: Slime, bigslime: BigSlime, jelly: Jelly, jellyq: JellyQueen };

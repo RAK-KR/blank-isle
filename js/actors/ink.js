@@ -52,7 +52,7 @@ export class Ink extends Ent {
     if (!inf) return 'edge';
     if (G.room.closedDoorAt(tx, ty)) return 'wall';
     if (inf.water) return 'water';
-    if (inf.pit && !inf.bridge) return 'pit';
+    if (inf.pit && !inf.bridge && !(inf.fogstep && G.fogThick)) return 'pit';
     if (inf.solid && !inf.inkPass) return 'wall';
     return null;
   }

@@ -26,6 +26,7 @@ export function currentView() {
   const r = G.room;
   if (G.topPage === 'chart') return 'pro';   // 지도책이 다른 쪽으로 펼쳐져 있음
   if (G.topPage === 'copy') return 'copy';   // 측량국 천막의 사본
+  if (G.penMode) return 'pen';
   if (r.dungeon) return `${r.area}:${viewFloor ?? r.p.floor}`;
   if (r.area === 'pro') return 'pro';
   return 'ow';
@@ -196,6 +197,13 @@ export function initTop(game) {
       }
       return;
     }
+    // 잉크 펜: 칸을 눌러 끌어서 직선
+    if (G.penMode) {
+      const c = Math.max(0, Math.min(15, Math.floor(x / 16))), rr = Math.max(0, Math.min(10, Math.floor((y - MAP_Y) / 16)));
+      G.penMode.start = [c, rr]; G.penMode.cx = c; G.penMode.cy = rr; G.penMode.drag = true;
+      topCanvas.setPointerCapture(e.pointerId);
+      return;
+    }
     // 던전 층 고르기 (왼쪽 탭)
     if (G.room && G.room.dungeon && x < 34) {
       const floors = knownFloors();
@@ -210,6 +218,11 @@ export function initTop(game) {
     G.onMemo && G.onMemo();
   });
   topCanvas.addEventListener('pointermove', e => {
+    if (G.penMode && G.penMode.drag) {
+      const [x, y] = toCanvas(topCanvas, e);
+      G.penMode.cx = Math.max(0, Math.min(15, Math.floor(x / 16))); G.penMode.cy = Math.max(0, Math.min(10, Math.floor((y - MAP_Y) / 16)));
+      return;
+    }
     if (!drawing) return;
     const [x, y] = toCanvas(topCanvas, e);
     if (tool === 'lamp') { rubPos = [x, y - MAP_Y]; rub(currentView(), x, y - MAP_Y); drawing = [x, y - MAP_Y]; return; }
@@ -217,6 +230,7 @@ export function initTop(game) {
     drawing = [x, y - MAP_Y];
   });
   const end = () => {
+    if (G.penMode && G.penMode.drag) { const m = G.penMode; m.drag = false; G.penStroke(m.start[0], m.start[1], m.cx, m.cy); return; }
     if (drawing && tool === 'lamp') {
       const v = currentView();
       checkReveal(v);
@@ -254,6 +268,7 @@ export function drawTop(dt) {
   else if (G.room.dungeon) drawDungeon(ctx);
   else drawIsland(ctx);
   if (view === 'copy') drawCopy(ctx);
+  if (view === 'pen') { drawPen(ctx); return; }
   // 숨은 글씨: 다 드러난 것은 그대로, 아니면 문지른 자리만
   for (const h of hiddenTexts(view)) {
     const { c } = hiddenCanvas(h);
@@ -280,6 +295,37 @@ export function drawTop(dt) {
     text(ctx, b.label, b.x + (b.w - 2) / 2, 3, on ? 0 : 3, FONT_S, 'center');
   }
   if (toastT > 0) { box(ctx, 8, 168, 240, 20, 3, 0); text(ctx, toastMsg, 128, 172, 0, FONT_S, 'center'); }
+}
+
+// 잉크 펜: 지금 방을 1:1로 펼치고 직선을 그음
+function drawPen(ctx) {
+  const r = G.room, m = G.penMode;
+  if (!r.cache) r.cache = r.renderStatic();
+  ctx.drawImage(r.cache, 0, MAP_Y);
+  for (let rr = 0; rr < 11; rr++) for (let c = 0; c < 16; c++) {   // 물·안개 발판도 보이게
+    const inf = r.info(c, rr);
+    if (inf && inf.water) { ctx.fillStyle = SHADES[1]; ctx.fillRect(c * 16, MAP_Y + rr * 16, 16, 16); }
+  }
+  ctx.fillStyle = SHADES[0];
+  for (const e of G.ents) if (!e.dead && (e.enemy || e.boss || e.solid)) ctx.fillRect(Math.round(e.x) - 3, MAP_Y + Math.round(e.y) - 8, 6, 6);
+  const p = G.player;
+  ctx.fillStyle = SHADES[3]; ctx.fillRect(Math.round(p.x) - 3, MAP_Y + Math.round(p.y) - 10, 7, 9);
+  ctx.fillStyle = SHADES[0]; ctx.fillRect(Math.round(p.x) - 2, MAP_Y + Math.round(p.y) - 9, 5, 7);
+  // 그을 줄 미리 보기
+  const left = G.penLeft();
+  if (m.start) {
+    const cells = G.penLine(m.start[0], m.start[1], m.cx, m.cy).slice(0, G.inv.penMax || 5);
+    cells.forEach(([c, rr], i) => { ctx.fillStyle = SHADES[Math.floor(G.t * 6 + i) % 2 ? 0 : 1]; ctx.fillRect(c * 16 + 3, MAP_Y + rr * 16 + 3, 10, 10); });
+  }
+  const blink = Math.floor(G.t * 4) % 2;
+  ctx.fillStyle = SHADES[blink ? 0 : 3];
+  const X = m.cx * 16, Y = MAP_Y + m.cy * 16;
+  ctx.fillRect(X, Y, 16, 2); ctx.fillRect(X, Y + 14, 16, 2); ctx.fillRect(X, Y, 2, 16); ctx.fillRect(X + 14, Y, 2, 16);
+  ctx.fillStyle = SHADES[0]; ctx.fillRect(0, 0, W, MAP_Y);
+  text(ctx, `잉크 펜 · 먹 ${left}/${G.inv.penMax || 5}칸`, 5, 3, 3, FONT_S);
+  text(ctx, 'X·C: 그만', 250, 3, 3, FONT_S, 'right');
+  box(ctx, 8, 172, 240, 18, 3, 0);
+  text(ctx, m.start ? '끝 칸을 고르세요 (Z)' : '긋기 시작할 칸을 고르세요 (Z)', 128, 175, 0, FONT_S, 'center');
 }
 
 // 사본: 섬 지도 위에 베껴 간 메모, 측량국 도장
