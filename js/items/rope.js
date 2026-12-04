@@ -26,6 +26,23 @@ export function updateRope(G, p, dt) {
       const x = hx(), y = hy();
       const tx = Math.floor(x / 16), ty = Math.floor(y / 16);
       const inf = G.room.info(tx, ty);
+      // 맞는 것
+      const pt = [x - 2, y - 2, x + 2, y + 2];
+      let done = false;
+      for (const e of G.ents) {
+        if (e.dead || e === p) continue;
+        if (!overlap(pt, e.rect())) continue;
+        if (e.roped) {
+          const res = e.roped(G);
+          if (res === 'drag') { r.carry = e; r.phase = 'back'; }
+          else if (res === 'tug') { r.phase = 'tug'; r.tugTarget = e; e.tugKey = G.inv.slots.b === 'rope' ? 'X' : 'C'; }
+          else r.phase = 'back';
+          done = true; break;
+        }
+        if (e.kind && e.life !== undefined && !e.carriedBy) { r.carry = e; e.carriedBy = true; r.phase = 'back'; done = true; break; }
+        if (e.solid) { sfx('clink'); r.phase = 'back'; done = true; break; }
+      }
+      if (done) break;
       if (!inf) { r.phase = 'back'; break; }
       if (inf.hook) {
         // 말뚝: 몸을 말뚝 앞 칸으로 끌어감
@@ -39,24 +56,16 @@ export function updateRope(G, p, dt) {
         if (inf.cut) { G.cutBush(tx, ty); }
         sfx('clink'); r.phase = 'back'; break;
       }
-      // 맞는 것
-      const pt = [x - 2, y - 2, x + 2, y + 2];
-      let done = false;
-      for (const e of G.ents) {
-        if (e.dead || e === p) continue;
-        if (!overlap(pt, e.rect())) continue;
-        if (e.roped) {
-          const res = e.roped(G);
-          if (res === 'drag') { r.carry = e; r.phase = 'back'; }
-          else r.phase = 'back';
-          done = true; break;
-        }
-        if (e.kind && e.life !== undefined && !e.carriedBy) { r.carry = e; e.carriedBy = true; r.phase = 'back'; done = true; break; }
-        if (e.solid) { sfx('clink'); r.phase = 'back'; done = true; break; }
-      }
-      if (done) break;
       if (r.d >= ROPE_RANGE) { r.phase = 'back'; break; }
     }
+  } else if (r.phase === 'tug') {
+    // 팽팽하게 당기는 중: 갈고리는 판에 걸린 채, 솔은 못 움직임
+    const e = r.tugTarget;
+    if (!e || e.dead || !e.tug) { r.phase = 'back'; return; }
+    const [px, py] = e.platePos(e.plates - 1);
+    const tx = px + 7, ty = py + 5;
+    r.d = Math.max(4, Math.abs(r.dx) ? Math.abs(tx - r.sx) : Math.abs(ty - r.sy));
+    p.tugShake = (p.tugShake || 0) + dt;
   } else if (r.phase === 'back') {
     r.d -= ROPE_SPEED * 1.2 * dt;
     if (r.carry) {

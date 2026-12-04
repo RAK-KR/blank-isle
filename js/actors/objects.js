@@ -1,6 +1,6 @@
 // 상자, 항아리, 미는 돌, 표지판, 주울 것, 장식들
 import { Ent, collides } from './entity.js';
-import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC } from '../gfx/sprites.js';
+import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 import { sfx } from '../core/audio.js';
 
@@ -150,4 +150,23 @@ export class Well extends Ent {
   constructor(x, y) { super(x, y); this.solid = true; this.hw = 7; this.hh = 10; }
   interact(G) { G.say(null, '깊은 우물이다. 물이 까맣게 보인다.\n들여다보니 잉크가 조금 겁을 먹었다.'); return true; }
   draw(ctx) { D(ctx, WELL, this.x, this.y); }
+}
+
+// 보스 문에 들러붙은 덩굴 판: 칼은 튕기고, 측량 줄로만 뜯어짐
+export class DoorVine extends Ent {
+  constructor(x, y, flag) { super(x, y); this.flag = flag; this.hw = 10; this.hh = 16; this.t = 0; this.layer = 1; this.doorVine = true; }
+  update(G, dt) { this.t += dt; }
+  interact(G) { G.say(null, '문에 덩굴 판이 단단히 들러붙어\n열쇠 구멍이 보이지 않는다.'); return true; }
+  hit(G) { sfx('clink'); if (!G.flags.doorvine_clink) { G.flags.doorvine_clink = true; G.toast('칼이 덩굴 판에 튕겨 나간다!'); } return false; }
+  roped(G) {
+    this.dead = true; G.flags[this.flag] = true;
+    sfx('plate'); G.debris(this.x, this.y - 8, [2, 0, 1], 12); G.shake(0.2, 1);
+    G.say(null, '덩굴 판이 우두둑 뜯겨 나갔다.');
+    return 'bounce';
+  }
+  draw(ctx) {
+    const w = Math.round(Math.sin(this.t * 3));
+    ctx.drawImage(PLATE, Math.round(this.x - PLATE.width / 2) - 4, Math.round(this.y - 14) + w);
+    ctx.drawImage(PLATE, Math.round(this.x - PLATE.width / 2) + 5, Math.round(this.y - 10) - w);
+  }
 }

@@ -11,7 +11,7 @@ import { Player } from './actors/player.js';
 import { Ink } from './actors/ink.js';
 import { ENEMY_KINDS } from './actors/enemies.js';
 import { Boar } from './actors/boss_boar.js';
-import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well } from './actors/objects.js';
+import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, DoorVine } from './actors/objects.js';
 import { overlap } from './actors/entity.js';
 import { Dialog } from './story/dialog.js';
 import { EVENTS, TALK, ITEM_INFO } from './story/events.js';
@@ -115,6 +115,7 @@ export class Game {
         case 'survey': this.ents.push(new Survey(x, y)); break;
         case 'ware': this.ents.push(new Ware(x, y, o)); break;
         case 'rack': this.ents.push(new Rack(x, y - 12)); break;
+        case 'doorvine': if (!this.flags[o.flag] && !this.flags['bossdoor_' + r.area]) this.ents.push(new DoorVine(o.x, o.y, o.flag)); break;
       }
     }
     for (const m of r.markers) {
@@ -302,6 +303,8 @@ export class Game {
       this.say(null, '잠겨 있다. 작은 열쇠가 필요하다.'); return true;
     }
     if (door.type === 'boss') {
+      const vine = this.ents.find(e => e.doorVine && !e.dead);
+      if (vine) return vine.interact(this);
       if (this.inv.bigkeys[area]) { this.flags['bossdoor_' + area] = true; door.open = true; sfx('unlock'); sfx('door'); return true; }
       this.say(null, '커다란 자물쇠가 걸려 있다.\n큰 열쇠가 있어야 열릴 것 같다.'); return true;
     }
@@ -328,6 +331,11 @@ export class Game {
     }
   }
   bossDying() { stopMusic(0.8); }
+  endTug(won) {
+    const p = this.player;
+    if (p.rope) p.rope.phase = 'back';
+    if (!won) { p.kb = 0.12; const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[p.dir]; p.kvx = dx * 160; p.kvy = dy * 160; this.shake(0.2, 2); }
+  }
   shake(t, a) { this.shakeT = Math.max(this.shakeT, t); this.shakeA = a; }
 
   drop(x, y, table) {

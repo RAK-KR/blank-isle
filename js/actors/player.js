@@ -40,7 +40,16 @@ export class Player extends Ent {
     // 넉백
     if (this.kb > 0) { this.kb -= dt; moveBox(G, this, this.kvx * dt, this.kvy * dt, { offEdge: false }); return; }
     // 줄
-    if (this.rope) { updateRope(G, this, dt); if (this.pulled) { this.moving = false; return; } }
+    if (this.rope) {
+      updateRope(G, this, dt);
+      if (this.pulled) { this.moving = false; return; }
+      if (this.rope && this.rope.phase === 'tug') {
+        this.moving = false;
+        const key = G.inv.slots.b === 'rope' ? 'b' : 'c';
+        if (input.pressed(key)) this.rope.tugTarget.tugPress();
+        return;
+      }
+    }
     if (G.busy || this.frozen) { this.moving = false; return; }
 
     // 칼 휘두르는 중
@@ -156,7 +165,9 @@ export class Player extends Ent {
     if (this.rope && this.dir === 'up') drawRope(ctx, this);
     const fr = this.moving || this.pulled ? ['w1', 'idle', 'w2', 'idle'][Math.floor(this.walkT * 8) % 4] : 'idle';
     const s = HERO[this.dir][this.pulled ? 'idle' : fr];
-    const lunge = this.swing > 0 ? 1 : 0, [ldx, ldy] = DIRS[this.dir];
+    let lunge = this.swing > 0 ? 1 : 0;
+    const [ldx, ldy] = DIRS[this.dir];
+    if (this.rope && this.rope.phase === 'tug') lunge = -1 - (Math.floor(G.t * 20) % 2);
     ctx.drawImage(blink ? s.f : s.n, Math.round(this.x - s.n.width / 2 + ldx * lunge), Math.round(this.y - s.n.height + 1 + ldy * lunge));
     if (sword && this.dir !== 'up') sword();
     if (this.rope && this.dir !== 'up') drawRope(ctx, this);

@@ -259,12 +259,17 @@ export const EVENTS = {
     const b = G.boss;
     await S.wait(0.6);
     await S.say(null, '탑 꼭대기.\n덩굴에 뒤덮인 커다란 멧돼지가 콧김을 뿜는다!');
+    await S.say(null, '등에 붙은 덩굴 판이 덜렁거린다.\n…저걸 줄로 걸어 떼어 낼 수만 있다면.');
     S.sfx('roar'); G.shake(0.6, 2);
     S.banner('덩굴갑옷 멧돼지', 2);
     S.music('boss');
     G.bossBar = { ent: b };
     await S.wait(1.2);
     b.start();
+  },
+
+  async boar_hint(S) {
+    await S.say(null, '멧돼지가 벽에 박혀 버둥거린다!\n등의 덩굴 판이 들썩인다.\n문에 붙어 있던 것처럼 측량 줄로 뜯을 수 있을 것 같다.');
   },
 
   async boss_dead(S, G) {
