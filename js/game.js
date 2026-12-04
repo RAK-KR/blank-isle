@@ -14,15 +14,16 @@ import { Boar } from './actors/boss_boar.js';
 import { Queen } from './actors/boss_queen.js';
 import { Giant } from './actors/boss_giant.js';
 import { Guard, Cans } from './actors/guard.js';
+import { GreyWing } from './actors/boss_wing.js';
 import { drawDark } from './world/light.js';
 import { BAYER } from './world/bayer.js';
 import { LAMP_R } from './items/lamp.js';
 import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, DoorVine, InkSwitch, Gate, WoodBlock, Plate, Lever, MiraSign, SmudgeSign, CopyMap, Papers, MiraNote } from './actors/objects.js';
-import { overlap } from './actors/entity.js';
+import { overlap, moveBox } from './actors/entity.js';
 import { Dialog } from './story/dialog.js';
 import { EVENTS, TALK, ITEM_INFO } from './story/events.js';
 import { drawTop, memoData, loadMemos, toast as topToast, resetViewFloor, clearAllMemos, memoSnapshot, addInkMark } from './map/topscreen.js';
-import { ITEM, HERO } from './gfx/sprites.js';
+import { ITEM, HERO, TILE } from './gfx/sprites.js';
 
 const OY = 16; // 방이 그려지는 아래 화면 y 시작 (위 16px = 상태 표시줄)
 
@@ -96,7 +97,7 @@ export class Game {
 
   spawnRoom() {
     const r = this.room, d = r.def;
-    this.leverBusy = false; this.graceT = 1.5;
+    this.leverBusy = false; this.graceT = 1.5; this.penTiles = []; this.penMode = null; this.windT = 0;
     this.ents = []; this.barriers = []; this.doors = []; this.zones = []; this.bossBar = null; this.fogLevel = 0; this.barrierSaid = false; this.torchSeq = []; this.torchResetting = false;
     clearFx('room');
     const at = (tx, ty) => [tx * 16 + 8, ty * 16 + 15];
@@ -123,6 +124,7 @@ export class Game {
         case 'lever': { const lv = new Lever(x, y, o.idx); if (d.leverPuzzle && this.flags[d.leverPuzzle.flag] && lv.idx === d.leverPuzzle.answer) lv.down = true; this.ents.push(lv); break; }
         case 'mirasign': this.ents.push(new MiraSign(x, y)); break;
         case 'presshouse': this.ents.push(Object.assign(new Decor(o.x, o.y, 'presshouse'), { layer: -1 })); break;
+        case 'lighthouse': this.ents.push(Object.assign(new Decor(o.x, o.y, 'lighthouse'), { layer: -1 })); break;
         case 'tent': case 'tentbig': this.ents.push(Object.assign(new Decor(o.x, o.y, o.t), { layer: -1 })); break;
         case 'guard': this.ents.push(new Guard(x, y, o)); break;
         case 'cans': this.ents.push(new Cans(x, y)); break;
@@ -152,7 +154,7 @@ export class Game {
     }
     this.boss = null;
     if (d.boss && !this.flags['boss_' + r.area]) {
-      this.boss = d.boss === 'boar' ? new Boar(128, 96) : d.boss === 'queen' ? new Queen(128, 70) : new Giant(128, 80);
+      this.boss = d.boss === 'boar' ? new Boar(128, 96) : d.boss === 'queen' ? new Queen(128, 70) : d.boss === 'wing' ? new GreyWing(128, 70) : new Giant(128, 80);
       this.ents.push(this.boss);
     }
     if (d.rewards && this.flags['boss_' + r.area]) this.spawnRewards(false, true);
@@ -193,6 +195,9 @@ export class Game {
       : r.area === 'ow' && f.boss_d2 && !f.act1_done && !f.act1_rub && this.inv.westMap ? 'act1_rub'
       : f.act1_done && !f.rain_seen && ['ow:3,6', 'ow:4,6', 'ow:4,7', 'ow:3,7'].includes(r.id) ? 'rain_start'
       : r.area === 'd3' && !f.d3_first ? 'd3_first'
+      : r.id === 'd4:3:1,-1' && f.boss_d4 && !f.act2_done ? 'grey_again'
+      : r.area === 'd4' && !f.d4_first ? 'd4_first'
+      : r.def.fogCycle && r.area === 'd4' && !f.d4_fog_seen ? 'd4_fog'
       : r.id === 'ow:1,1' && !f.north_coast_seen ? 'north_coast'
       : r.id === 'ow:2,1' && !f.camp_first ? 'camp_first'
       : r.id === 'ow:4,1' && f.camp_escaped && !f.met_haro ? 'haro_meet'
@@ -229,8 +234,16 @@ export class Game {
     else if (!this.busy && input.pressed('start') && this.inv.sword) { this.openMenu(); return; }
     if (this.scene) { this.scene.t += dt; return; }
 
+    // 잉크 펜: 위 화면에 직선을 긋는 동안은 멈춤 (보스 방에서는 느려짐)
+    if (this.penMode) {
+      this.updatePen(dt);
+      if (!this.penMode || !this.penMode.slow) return;
+      dt *= 0.25;
+    }
+    this.updateFog(dt);
     const p = this.player;
-    p.update(this, dt);
+    if (!this.penMode) p.update(this, dt);
+    this.updateWind(dt);
     if (this.ink) this.ink.update(this, dt);
     for (const e of this.ents) if (!e.dead) e.update(this, dt);
     this.ents = this.ents.filter(e => !e.dead);
@@ -473,6 +486,7 @@ export class Game {
   // ---------- 지우개 · 레버 ----------
   eraseWall(tx, ty, inf) {
     const r = this.room, f = this.flags, p = this.player;
+    if (inf.pen) { this.penRemove(tx, ty); sfx('erase'); return; }
     if (inf.support) {
       // 들보를 받친 기둥: 처음엔 잉크가 막아섬
       if (!f.ink_beam_block && this.ink && !this.ink.hidden) {
@@ -526,6 +540,102 @@ export class Game {
       }
     } });
   }
+  // ---------- 등대: 안개 주기, 바람 ----------
+  updateFog(dt) {
+    const d = this.room.def;
+    if (!d.fogCycle) { this.fogThick = false; return; }
+    this.fogT = (this.fogT || 0) + dt;
+    const ph = this.fogT % 8, was = this.fogThick;
+    this.fogThick = ph >= 4.5;
+    this.fogLevel = this.fogThick ? 0.42 : 0.1;
+    const ink = this.ink;
+    if (ink && !ink.hidden && !this.busy) {
+      if (this.fogThick && !was) { ink.setEmote('!', 0.8); sfx('gust'); }
+      if (ph > 7.1 && ph - dt <= 7.1) ink.setEmote('sweat', 0.9);      // 곧 옅어짐
+    }
+  }
+  updateWind(dt) {
+    const w = this.room.def.wind;
+    if (!w) { this.gust = 0; return; }
+    this.windT += dt;
+    const ph = this.windT % w.period;
+    this.gust = ph < w.dur ? 1 : 0;
+    if (ph >= w.period - 0.6 && ph - dt < w.period - 0.6) { sfx('pull'); if (this.ink && !this.ink.hidden) this.ink.setEmote('!', 0.6); }
+    if (this.gust && ph - dt < 0) sfx('gust');
+    if (this.gust && ph - dt <= 0.0001 && ph < dt * 1.5) sfx('gust');
+    const p = this.player;
+    if (!this.gust || this.busy || p.fall > 0) return;
+    if (this.sheltered(p.x, p.y - 4)) return;
+    moveBox(this, p, 0, 72 * dt, { offEdge: true });
+  }
+  /** 바람(위 창에서 아래로)을 막아 주는 것이 위쪽에 있나 */
+  sheltered(x, y) {
+    const tx = Math.floor(x / 16), ty = Math.floor(y / 16);
+    for (let r = ty - 1; r >= 1; r--) { const inf = this.room.info(tx, r); if (inf && inf.solid) return true; }
+    return !(this.room.def.windows || []).includes(tx);
+  }
+
+  // ---------- 잉크 펜 ----------
+  usePen() {
+    if (!this.inv.pen || this.penMode) return;
+    const p = this.player;
+    this.penMode = { cx: Math.floor(p.x / 16), cy: Math.floor((p.y - 3) / 16), start: null, slow: !!this.room.def.boss };
+    sfx('menu');
+    if (!this.flags.pen_help) { this.flags.pen_help = true; this.toast('위 화면에 줄을 긋자. 방향키+Z로도 된다.'); }
+  }
+  penLeft() { return (this.inv.penMax || 5) - this.penTiles.length; }
+  updatePen() {
+    const m = this.penMode;
+    if (input.pressed('b') || input.pressed('c') || input.pressed('start')) { this.penMode = null; input.eatAll(); sfx('select'); return; }
+    for (const [k, dx, dy] of [['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]]) if (input.pressed(k)) { m.cx = Math.max(0, Math.min(15, m.cx + dx)); m.cy = Math.max(0, Math.min(10, m.cy + dy)); }
+    if (input.pressed('a')) {
+      input.eatAll();
+      if (!m.start) { m.start = [m.cx, m.cy]; sfx('select'); }
+      else this.penStroke(m.start[0], m.start[1], m.cx, m.cy);
+    }
+  }
+  /** 펜으로 그은 칸들 (곧은 줄로 맞춤) */
+  penLine(x0, y0, x1, y1) {
+    const out = [];
+    const horiz = Math.abs(x1 - x0) >= Math.abs(y1 - y0);
+    const n = horiz ? Math.abs(x1 - x0) : Math.abs(y1 - y0), s = horiz ? Math.sign(x1 - x0) : Math.sign(y1 - y0);
+    for (let k = 0; k <= n; k++) out.push(horiz ? [x0 + s * k, y0] : [x0, y0 + s * k]);
+    return out;
+  }
+  penStroke(x0, y0, x1, y1) {
+    const r = this.room, made = [];
+    const occupied = (tx, ty) => {
+      const box = [tx * 16 + 1, ty * 16 + 1, tx * 16 + 15, ty * 16 + 15];
+      if (overlap(box, this.player.rect())) return true;
+      return this.ents.some(e => !e.dead && (e.solid || e.enemy || e instanceof Pickup || e.interact) && !e.boss && overlap(box, e.rect()));
+    };
+    for (const [tx, ty] of this.penLine(x0, y0, x1, y1)) {
+      if (made.length >= (this.inv.penMax || 5)) break;
+      if (tx < 1 || ty < 1 || tx > 14 || ty > 9) continue;
+      const ch = r.tile(tx, ty), inf = r.info(tx, ty);
+      if (!inf || inf.pen || inf.door || inf.stairs || inf.exit || r.closedDoorAt(tx, ty)) continue;
+      let nc = null;
+      if (inf.pit || inf.water) nc = 'L';
+      else if (!inf.solid && !occupied(tx, ty)) nc = 'M';
+      if (!nc) continue;
+      made.push({ tx, ty, orig: ch });
+      r.setTile(tx, ty, nc);
+    }
+    this.penMode = null;
+    if (!made.length) { sfx('error'); this.toast('거기에는 그을 수 없다.'); return; }
+    this.penTiles.push(...made);
+    while (this.penTiles.length > (this.inv.penMax || 5)) { const o = this.penTiles.shift(); this.penRevert(o); }
+    sfx('scribble');
+    if (this.ink && !this.ink.hidden) this.ink.setEmote('!', 0.7);
+  }
+  penRevert(o) { if (this.room.tile(o.tx, o.ty) === 'L' || this.room.tile(o.tx, o.ty) === 'M') { this.room.setTile(o.tx, o.ty, o.orig); this.debris(o.tx * 16 + 8, o.ty * 16 + 8, [0, 1], 4); } }
+  penRemove(tx, ty) {
+    const i = this.penTiles.findIndex(o => o.tx === tx && o.ty === ty);
+    if (i >= 0) { this.penRevert(this.penTiles[i]); this.penTiles.splice(i, 1); }
+  }
+  penClear() { const n = this.penTiles.length; for (const o of this.penTiles) this.penRevert(o); this.penTiles = []; return n; }
+  pushPlayer(dx, dy) { moveBox(this, this.player, dx, dy, { offEdge: true }); }
+
   /** 창병에게 들킴: 그 방 입구로 쫓겨남 */
   caughtBy(g) {
     if (this.caught || this.busy || this.mode !== 'play') return;
@@ -587,6 +697,7 @@ export class Game {
       case 'key': if (pk.id) this.flags['got_' + pk.id] = true; this.giveItem('key'); break;
       case 'scale': this.giveItem('scale'); break;
       case 'woodchip': this.giveItem('woodchip'); break;
+      case 'feather': this.giveItem('feather'); break;
     }
   }
 
@@ -713,6 +824,7 @@ export class Game {
     if (this.inv.inkcmd) items.push({ id: 'inkcmd', name: '잉크 보내기', img: ITEM.inkcmd, desc: '갈대·구멍 너머로 심부름. 발판 누르기.' });
     if (this.inv.lamp) items.push({ id: 'lamp', name: '등불', img: ITEM.lamp, desc: '어둠을 밝힌다. 횃불 켜기, 거미줄 태우기.' });
     if (this.inv.eraser) items.push({ id: 'eraser', name: '지우개', img: ITEM.eraser, desc: '먹으로 그린 벽과 먹 괴물을 지운다.' });
+    if (this.inv.pen) items.push({ id: 'pen', name: '잉크 펜', img: ITEM.pen, desc: '위 화면에 줄을 그어 다리와 벽을 만든다.' });
     items.push({ id: 'sound', name: isMuted() ? '소리 켜기' : '소리 끄기' });
     items.push({ id: 'title', name: '저장하고 제목으로' });
     items.push({ id: 'close', name: '닫기' });
@@ -720,8 +832,8 @@ export class Game {
   }
   updateMenu() {
     const m = this.menu, items = this.menuItems();
-    if (input.pressed('up')) { m.sel = (m.sel + items.length - 1) % items.length; sfx('select'); }
-    if (input.pressed('down')) { m.sel = (m.sel + 1) % items.length; sfx('select'); }
+    if (input.pressed('up') || input.pressed('left')) { m.sel = (m.sel + items.length - 1) % items.length; sfx('select'); }
+    if (input.pressed('down') || input.pressed('right')) { m.sel = (m.sel + 1) % items.length; sfx('select'); }
     const it = items[m.sel];
     for (const b of ['b', 'c']) if (input.pressed(b) && it && it.img) {
       const other = b === 'b' ? 'c' : 'b';
@@ -776,6 +888,8 @@ export class Game {
       list.sort((a, b) => (a.layer - b.layer) || (a.y - b.y));
       for (const e of list) if (e.drawUnder) e.drawUnder(ctx, this);   // 창병 시야
       if (this.inv.lamp) this.room.drawBridges(ctx, 0, 0, this.player.x, this.player.y - 6, LAMP_R - 4);
+      if (this.fogThick) for (let r = 0; r < 11; r++) for (let c = 0; c < 16; c++) if (this.room.tile(c, r) === 'v') ctx.drawImage(TILE.fogsolid, c * 16, r * 16);
+      if (this.gust) this.drawGust(ctx);
       for (const e of list) e.draw(ctx, this);
       ctx.restore();
       drawFx(ctx, 'front', sx, OY + sy);
@@ -799,6 +913,13 @@ export class Game {
     gbify(top);
   }
 
+  drawGust(ctx) {
+    ctx.fillStyle = SHADES[3];
+    for (const c of this.room.def.windows || []) for (let k = 0; k < 4; k++) {
+      const y = ((this.t * 220 + k * 47 + c * 13) % 150) + 18, x = c * 16 + 3 + ((k * 5) % 10);
+      if (!this.sheltered(x, y)) ctx.fillRect(x, Math.round(y), 1, 7);
+    }
+  }
   drawTrans(ctx) {
     const tr = this.trans, k = Math.min(1, tr.t / tr.dur);
     const dx = { w: -RW, e: RW, n: 0, s: 0 }[tr.dir], dy = { n: -RH, s: RH, w: 0, e: 0 }[tr.dir];
@@ -854,6 +975,7 @@ export class Game {
       if (it === 'lamp') ctx.drawImage(ITEM.lamp, x + 11, 2);
       if (it === 'inkcmd') ctx.drawImage(ITEM.inkcmd, x + 10, 3);
       if (it === 'eraser') ctx.drawImage(ITEM.eraser, x + 10, 4);
+      if (it === 'pen') ctx.drawImage(ITEM.pen, x + 11, 3);
     }
   }
   drawBanner(ctx) {
@@ -868,18 +990,27 @@ export class Game {
     text(ctx, '소지품', 28, 30, 0, FONT);
     const inv = this.inv;
     const items = this.menuItems();
-    const many = items.length > 6;   // 도구가 많으면 조각·방울 줄을 제목 옆으로 올려 자리를 만듦
-    if (many) text(ctx, `조각 ${inv.pieces % 4}/4  방울 ${inv.ink}`, 228, 33, 1, FONT_S, 'right');
-    else text(ctx, `하트 조각 ${inv.pieces % 4}/4   잉크 방울 ${inv.ink}`, 28, 46, 1, FONT_S);
-    const y0 = many ? 47 : 60;
-    items.forEach((it, i) => {
-      const y = y0 + i * 14;
-      if (i === this.menu.sel) { ctx.fillStyle = SHADES[2]; ctx.fillRect(22, y - 2, 212, 14); }
-      if (it.img) ctx.drawImage(it.img, 26, y - 1, 12, 13);
-      let label = it.name;
-      if (it.img) { if (inv.slots.b === it.id) label += '  [X]'; if (inv.slots.c === it.id) label += '  [C]'; }
-      text(ctx, label, 44, y, 0, FONT);
+    text(ctx, `하트 조각 ${inv.pieces % 4}/4  잉크 방울 ${inv.ink}`, 228, 33, 1, FONT_S, 'right');
+    // 도구는 두 줄 칸으로, 설정은 아래 한 줄로 (도구가 늘어도 설명 줄과 겹치지 않게)
+    const tools = items.filter(it => it.img), opts = items.filter(it => !it.img);
+    const rows = Math.max(1, Math.ceil(tools.length / 2));
+    tools.forEach((it, i) => {
+      const x = 22 + (i % 2) * 106, y = 50 + Math.floor(i / 2) * 16;
+      if (items.indexOf(it) === this.menu.sel) { ctx.fillStyle = SHADES[2]; ctx.fillRect(x, y - 2, 104, 15); }
+      ctx.drawImage(it.img, x + 4, y - 1, 12, 13);
+      text(ctx, it.name, x + 20, y, 0, FONT);
+      const tag = inv.slots.b === it.id ? 'X' : inv.slots.c === it.id ? 'C' : '';
+      if (tag) { ctx.fillStyle = SHADES[0]; ctx.fillRect(x + 94, y + 1, 9, 10); text(ctx, tag, x + 98, y + 1, 3, FONT_S, 'center'); }
     });
+    const oy = 50 + rows * 16 + 6;
+    ctx.fillStyle = SHADES[1]; ctx.fillRect(24, oy - 4, 208, 1);
+    let ox = 26;
+    for (const it of opts) {
+      const w = textWidth(ctx, it.name, FONT) + 10;
+      if (items.indexOf(it) === this.menu.sel) { ctx.fillStyle = SHADES[2]; ctx.fillRect(ox - 4, oy - 2, w, 15); }
+      text(ctx, it.name, ox + 1, oy, 0, FONT);
+      ox += w + 4;
+    }
     const cur = items[this.menu.sel];
     if (cur && cur.desc) text(ctx, cur.desc, 28, 147, 1, FONT_S);
     text(ctx, cur && cur.img ? 'X·C: 그 칸에 끼우기   Enter: 닫기' : 'Z: 고르기   Enter: 닫기', 28, 160, 1, FONT_S);

@@ -724,3 +724,77 @@ TILE.crate = tile(p => {          // 보급 상자 (시야를 가림)
   p(1, 1, 7, 14, 1); p(1, 1, 13, 14, 1); p(1, 3, 3, 1, 11); p(1, 12, 3, 1, 11);
   p(0, 6, 4, 4, 2); p(3, 7, 4, 2, 1);
 });
+
+// ================= 2막 후반: 등대곶과 등대 =================
+ITEM.pen = spr(['.......00', '......030', '.....0330', '....0330.', '...0330..', '..0330...', '.0110....', '0110.....', '000......'], 'pen');
+ITEM.feather = spr(['.....00', '....020', '...0220', '..02220', '.02220.', '02220..', '0220...', '010....', '0......'], 'feather');
+
+// 등대 48×100: 줄무늬 탑, 꼭대기 등불방
+export const LIGHTHOUSE = spr(paint(48, 100, P => {
+  P(0, 10, 28, 28, 72); P(2, 11, 29, 26, 70);
+  for (let j = 36; j < 100; j += 16) { P(1, 11, j, 26, 8); }       // 줄무늬
+  P(3, 12, 29, 2, 70);
+  P(0, 6, 22, 36, 6); P(1, 7, 23, 34, 4);                           // 난간
+  for (let i = 8; i < 42; i += 4) P(0, i, 19, 1, 4);
+  P(0, 14, 6, 20, 16); P(3, 15, 7, 18, 14); P(2, 15, 7, 6, 14);     // 등불방 유리
+  P(0, 22, 9, 4, 10); P(1, 23, 10, 2, 8);                           // 등불
+  P(0, 12, 0, 24, 7); P(1, 14, 1, 20, 5); P(0, 23, 0, 2, 2);        // 지붕
+  P(0, 18, 84, 12, 16); P(1, 19, 85, 10, 15); P(0, 24, 85, 1, 15);  // 문
+  P(0, 20, 50, 8, 8); P(1, 21, 51, 6, 6);                           // 창
+}), 'lighthouse', false);
+
+TILE.fogstep = tile(p => {        // 안개 발판: 안개가 짙을 때만 밟힘 (옅으면 구덩이)
+  p(0, 0, 0, 16, 16); p(1, 0, 0, 16, 2);
+  for (let j = 4; j < 16; j += 4) for (let i = (j % 8 ? 2 : 0); i < 16; i += 4) p(1, i, j);
+});
+TILE.fogsolid = tile(p => {       // 짙은 안개 속 발판
+  p(2, 0, 0, 16, 16);
+  for (let j = 0; j < 16; j += 2) for (let i = (j % 4 ? 1 : 0); i < 16; i += 2) p(3, i, j);
+  p(1, 0, 15, 16, 1);
+});
+TILE.penbridge = tile(p => {      // 잉크 펜으로 그은 다리
+  p(0, 0, 0, 16, 16); p(1, 0, 2, 16, 12); p(0, 0, 4, 16, 1); p(0, 0, 11, 16, 1);
+  for (let i = 1; i < 16; i += 5) p(2, i, 6, 3, 3);
+});
+TILE.penwall = tile(p => {        // 잉크 펜으로 그은 벽
+  p(0, 1, 0, 14, 16); p(1, 3, 1, 10, 13); p(0, 6, 1, 1, 13); p(2, 4, 2, 1, 4); p(0, 0, 15, 16, 1);
+});
+TILE.window = tile(p => {         // 등대 벽 창 (바람이 들어옴)
+  p(1, 0, 0, 16, 16); p(2, 0, 0, 16, 1);
+  p(0, 3, 3, 10, 12); p(3, 4, 4, 8, 10); p(2, 4, 4, 8, 2); p(0, 7, 4, 1, 10); p(0, 4, 9, 8, 1);
+});
+
+// 안개 해파리 (작은 것 12×12, 여왕 26×22)
+function paintJelly(w, h, k) {
+  return paint(w, h, P => {
+    const bw = w, bh = Math.floor(h * 0.6);
+    for (let j = 0; j < bh; j++) { const half = Math.round(bw / 2 * Math.sqrt(1 - ((bh - j) / bh) ** 2)); P(0, bw / 2 - half, j, half * 2, 1); if (half > 1) P(j < bh / 3 ? 3 : 2, bw / 2 - half + 1, j, half * 2 - 2, 1); }
+    for (let i = 2; i < w - 1; i += 3) { const o = (i + k) % 2; P(1, i, bh, 1, h - bh - o); }
+    P(0, Math.floor(w * 0.3), Math.floor(bh * 0.5), 2, 2); P(0, Math.floor(w * 0.6), Math.floor(bh * 0.5), 2, 2);
+  });
+}
+export const JELLY = [withFlash(spr(paintJelly(12, 13, 0), 'jelly0')), withFlash(spr(paintJelly(12, 13, 1), 'jelly1'))];
+export const JELLYQ = [withFlash(spr(paintJelly(26, 24, 0), 'jq0')), withFlash(spr(paintJelly(26, 24, 1), 'jq1'))];
+
+// 회색 날개 (보스) 64×40: 날개 위/아래, 내리꽂기
+function paintWing(pose) {
+  return paint(64, 40, P => {
+    // 몸통
+    P(0, 24, 12, 16, 22); P(1, 25, 13, 14, 20); P(2, 27, 14, 4, 14);
+    // 머리, 부리
+    P(0, 26, 4, 12, 10); P(1, 27, 5, 10, 8); P(3, 29, 7, 2, 2); P(3, 34, 7, 2, 2); P(0, 30, 13, 4, 5); P(3, 31, 13, 2, 3);
+    // 꼬리
+    P(0, 27, 33, 10, 6); P(1, 28, 34, 2, 5); P(1, 32, 34, 2, 5);
+    const up = pose === 0, dive = pose === 2;
+    for (const s of [-1, 1]) {
+      const X = s < 0 ? 24 : 40;
+      for (let k = 0; k < 22; k++) {
+        const x = s < 0 ? X - k - 1 : X + k;
+        const y = dive ? 14 + Math.floor(k * 0.9) : up ? 14 - Math.floor(k * 0.55) : 16 + Math.floor(k * 0.35);
+        const len = Math.max(3, 12 - Math.floor(k / 2.2));
+        P(0, x, y, 1, len); P(k % 4 === 0 ? 2 : 1, x, y + 1, 1, len - 2);
+      }
+    }
+  });
+}
+export const WING = { up: withFlash(spr(paintWing(0), 'wingU')), down: withFlash(spr(paintWing(1), 'wingD')), dive: withFlash(spr(paintWing(2), 'wingV')) };

@@ -50,6 +50,11 @@ export const T = {
   'f': { draw: 'stake', mini: 0, solid: true },
   'g': { draw: 'stakegap', mini: 0, solid: true, inkPass: true },
   'x': { draw: 'crate', mini: 1, solid: true },
+  // 등대 (v: 안개 발판 — 안개가 짙을 때만 밟힘, L/M: 잉크 펜으로 그은 다리·벽, y: 바람이 드는 창)
+  'v': { draw: 'fogstep', mini: 0, pit: true, fogstep: true },
+  'L': { draw: 'penbridge', mini: 1, pen: true },
+  'M': { draw: 'penwall', mini: 0, solid: true, erase: true, pen: true },
+  'y': { draw: 'window', mini: 0, solid: true },
   // 프롤로그 바다
   'S': { draw: 'sea', mini: 1, solid: true },
 };
