@@ -1,10 +1,11 @@
 // 주인공 솔
 import { Ent, moveBox, DIRS, overlap } from './entity.js';
-import { HERO, SWORD } from '../gfx/sprites.js';
+import { HERO, SWORD, ITEM } from '../gfx/sprites.js';
 import { input } from '../core/input.js';
 import { sfx } from '../core/audio.js';
 import { fireRope, updateRope, drawRope } from '../items/rope.js';
 import { Block } from './objects.js';
+import { useLamp } from '../items/lamp.js';
 
 const SPEED = 66, SWING = 0.22, HAND = 6;
 const DIR_ANG = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
@@ -31,6 +32,7 @@ export class Player extends Ent {
 
   update(G, dt) {
     if (this.iframes > 0) this.iframes -= dt;
+    if (this.lampT > 0) this.lampT -= dt;
     if (this.fall > 0) {
       this.fall -= dt;
       if (this.fall <= 0) G.afterFall();
@@ -68,6 +70,8 @@ export class Player extends Ent {
       if (!input.pressed(b)) continue;
       const it = G.inv.slots[b];
       if (it === 'rope' && !this.rope) { fireRope(G, this); return; }
+      if (it === 'lamp') { useLamp(G, this); return; }
+      if (it === 'inkcmd') { if (G.ink) G.ink.command(G); return; }
       if (!it) G.toast('비어 있는 칸이다. 메뉴(Enter)에서 도구를 고르자.');
     }
     if (this.ropeLock) { this.moving = false; return; }
@@ -96,7 +100,7 @@ export class Player extends Ent {
 
     // 구덩이
     const ft = G.room.info(Math.floor(this.x / 16), Math.floor((this.y - 3) / 16));
-    if (ft && ft.pit && !this.pulled) { this.startFall(G); return; }
+    if (ft && ft.pit && !this.pulled && !(ft.bridge && G.inv.lamp)) { this.startFall(G); return; }
   }
 
   startFall(G) {
@@ -170,6 +174,7 @@ export class Player extends Ent {
     if (this.rope && this.rope.phase === 'tug') lunge = -1 - (Math.floor(G.t * 20) % 2);
     ctx.drawImage(blink ? s.f : s.n, Math.round(this.x - s.n.width / 2 + ldx * lunge), Math.round(this.y - s.n.height + 1 + ldy * lunge));
     if (sword && this.dir !== 'up') sword();
+    if (this.lampT > 0) { const [lx, ly] = this.frontPoint(9); ctx.drawImage(ITEM.lamp, Math.round(lx - 5), Math.round(ly - 8)); }
     if (this.rope && this.dir !== 'up') drawRope(ctx, this);
   }
 }

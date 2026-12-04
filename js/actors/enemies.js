@@ -1,6 +1,6 @@
 // 필드·던전 적
 import { Ent, moveBox, DIRS } from './entity.js';
-import { MUSH, BIGMUSH, ROCKY, BEETLE, BAT, STAR } from '../gfx/sprites.js';
+import { MUSH, BIGMUSH, ROCKY, BEETLE, BAT, STAR, FROG, SPIDER, PAGE } from '../gfx/sprites.js';
 import { sfx } from '../core/audio.js';
 
 const D = (ctx, img, x, y) => ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1));
@@ -158,4 +158,71 @@ export class Bat extends Enemy {
   }
 }
 
-export const ENEMY_KINDS = { mush: Mush, bigmush: BigMush, rocky: Rocky, beetle: Beetle, bat: Bat };
+// ---------- 늪 개구리: 쉬었다가 폴짝. 반은 솔 쪽으로 ----------
+export class Frog extends Enemy {
+  constructor(x, y) { super(x, y); this.hp = 2; this.hw = 6; this.hh = 9; this.rest = 0.5 + Math.random(); this.jump = 0; this.vx = 0; this.vy = 0; }
+  update(G, dt) {
+    if (this.baseUpdate(G, dt)) return;
+    if (this.jump > 0) {
+      this.jump -= dt;
+      const h = moveBox(G, this, this.vx * dt, this.vy * dt, this.moveOpts);
+      if (h.hitX) this.vx = -this.vx * 0.5; if (h.hitY) this.vy = -this.vy * 0.5;
+      if (this.jump <= 0) this.rest = 0.7 + Math.random() * 0.9;
+      return;
+    }
+    this.rest -= dt;
+    if (this.rest > 0) return;
+    const p = G.player, toward = Math.random() < 0.55;
+    let a = Math.random() * Math.PI * 2;
+    if (toward) a = Math.atan2(p.y - this.y, p.x - this.x) + (Math.random() - 0.5) * 0.8;
+    this.vx = Math.cos(a) * 70; this.vy = Math.sin(a) * 70; this.jump = 0.38;
+    if (Math.hypot(p.x - this.x, p.y - this.y) < 110) sfx('frog');
+  }
+  touchDamage() { return this.stun > 0 ? 0 : 1; }
+  sprite() { return FROG[this.jump > 0 ? 1 : 0]; }
+  draw(ctx) {
+    const s = this.sprite(), z = this.jump > 0 ? Math.round(Math.sin((1 - this.jump / 0.38) * Math.PI) * 6) : 0;
+    if (z) { ctx.fillStyle = '#306230'; ctx.fillRect(Math.round(this.x - 4), Math.round(this.y - 1), 8, 1); }
+    D(ctx, this.flash > 0 && Math.floor(this.flash * 30) % 2 ? s.f : s.n, this.x, this.y - z);
+    if (this.stun > 0) { const a = this.t * 8; ctx.drawImage(STAR, Math.round(this.x + Math.cos(a) * 6 - 3), Math.round(this.y - this.hh - 6 + Math.sin(a) * 2)); }
+  }
+}
+
+// ---------- 늪 큰 거미 (중간 보스: 체력 많고, 잰걸음으로 몰아붙임) ----------
+export class Spider extends Enemy {
+  constructor(x, y) { super(x, y); this.hp = 12; this.hw = 13; this.hh = 14; this.contact = 2; this.weight = 3; this.dropTable = 'big'; this.burst = 0; this.pause = 1.2; this.vx = 0; this.vy = 0; }
+  update(G, dt) {
+    if (this.baseUpdate(G, dt)) return;
+    if (this.burst > 0) {
+      this.burst -= dt;
+      const h = moveBox(G, this, this.vx * dt, this.vy * dt, this.moveOpts);
+      if (h.hitX || h.hitY || this.burst <= 0) { this.burst = 0; this.pause = 0.5 + Math.random() * 0.6; }
+      return;
+    }
+    this.pause -= dt;
+    if (this.pause > 0) return;
+    const p = G.player, a = Math.atan2(p.y - this.y, p.x - this.x) + (Math.random() - 0.5) * 0.6;
+    const sp = this.hp <= 6 ? 105 : 85;
+    this.vx = Math.cos(a) * sp; this.vy = Math.sin(a) * sp; this.burst = 0.55;
+  }
+  roped(G) { sfx('clink'); return 'bounce'; }
+  sprite() { return SPIDER[this.burst > 0 ? Math.floor(this.t * 14) % 2 : 0]; }
+}
+
+// ---------- 책장 나방: 여왕이 흩어지면 나옴. 베면 여왕이 약해짐 ----------
+export class PageMoth extends Enemy {
+  constructor(x, y, queen) { super(x, y); this.hp = 1; this.hw = 5; this.hh = 6; this.fly = true; this.queen = queen; this.a = Math.random() * 6.28; this.home = false; this.dropTable = 'none'; }
+  update(G, dt) {
+    if (this.baseUpdate(G, dt)) return;
+    const p = G.player;
+    let tx = p.x + Math.cos(this.a + this.t) * 26, ty = p.y - 6 + Math.sin(this.a * 1.3 + this.t * 1.7) * 18;
+    if (this.home && this.queen) { tx = this.queen.x; ty = this.queen.y - 10; }
+    const dx = tx - this.x, dy = ty - this.y, d = Math.hypot(dx, dy) || 1, s = (this.home ? 120 : 52) * dt;
+    this.x += dx / d * Math.min(s, d); this.y += dy / d * Math.min(s, d);
+    if (this.home && d < 4) { this.dead = true; this.returned = true; }
+  }
+  die(G) { this.dead = true; sfx('page'); G.poof(this.x, this.y); if (this.queen) this.queen.pageCut(G); }
+  sprite() { return PAGE[Math.floor(this.t * 10) % 2]; }
+}
+
+export const ENEMY_KINDS = { mush: Mush, bigmush: BigMush, rocky: Rocky, beetle: Beetle, bat: Bat, frog: Frog, spider: Spider };

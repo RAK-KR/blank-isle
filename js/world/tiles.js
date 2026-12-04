@@ -33,6 +33,12 @@ export const T = {
   'k': { draw: 'table', mini: 1, solid: true },
   'K': { draw: 'shelf', mini: 0, solid: true },
   'E': { draw: 'exit', mini: 2, exit: true },
+  // 늪·기록보관소 (inkPass: 잉크만 지나감, burn: 등불로 태움, bridge: 등불이 있으면 밟을 수 있는 투명 먹 다리)
+  'q': { draw: 'reeds', mini: 1, solid: true, inkPass: true },
+  'O': { draw: 'hole', mini: 0, solid: true, inkPass: true },
+  'Y': { draw: 'web', mini: 2, solid: true, burn: true },
+  'u': { draw: 'torchOff', mini: 1, solid: true, unlit: true },
+  'i': { draw: 'pit', mini: 0, pit: true, bridge: true },
   // 프롤로그 바다
   'S': { draw: 'sea', mini: 1, solid: true },
 };

@@ -80,7 +80,7 @@ export const INTERIORS = {
     exit: { to: 'scene:boat', x: 0, y: 0 },
     objs: [
       { t: 'rack', tx: 13, ty: 3 },
-      { t: 'sign', tx: 2, ty: 3, text: '선생님이 그린 대륙 해안 지도들.\n어느 바다 지도든 같은 자리에 빈칸이 하나 있다.' },
+      { t: 'sign', tx: 2, ty: 3, text: '선생님이 그린 대륙 해안 지도들.\n어느 바다 지도든\n같은 자리에 빈칸이 하나 있다.' },
     ],
   },
 };

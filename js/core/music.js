@@ -102,6 +102,33 @@ export const SONGS = {
       { type: 'n', vol: 1, notes: drums(8, 'k.h.s.h.k.k.s.h.') },
     ],
   },
+  // 안개 늪 — 느리고 축축하게, 6/8 느낌
+  swamp: {
+    bpm: 96, loop: true,
+    ch: [
+      { type: 'p', duty: 0.25, vol: 0.65, notes: `
+        E4/6 G4/2 F#4/4 E4/4   B3/12 ./4
+        C4/6 E4/2 D4/4 C4/4    B3/8 A3/8
+        E4/6 G4/2 B4/4 A4/4    G4/6 F#4/2 E4/8
+        C5/4 B4/4 A4/4 F#4/4   E4/12 ./4` },
+      { type: 'p', duty: 0.125, vol: 0.25, decay: 0.12, sustain: 0.2, notes: arp([Em, Em, ['C4', 'E4', 'G4'], Bm, Em, Em, Am, Em], [0, 2, 1, 2], 2) },
+      { type: 'w', vol: 0.85, notes: bass([['E2', 'B2'], ['E2', 'B2'], ['C3', 'G3'], ['B2', 'F#3'], ['E2', 'B2'], ['E2', 'B2'], ['A2', 'E3'], ['E2', 'B2']], 'half') },
+      { type: 'n', vol: 0.6, notes: drums(8, 'k.....h.....h...') },
+    ],
+  },
+  // 가라앉은 기록보관소 — 물방울 떨어지듯 띄엄띄엄
+  archive: {
+    bpm: 80, loop: true,
+    ch: [
+      { type: 'p', duty: 0.125, vol: 0.6, decay: 0.15, sustain: 0.3, notes: `
+        ./4 B4/2 ./2 E5/2 ./6   ./4 D5/2 ./2 C5/2 ./6
+        ./4 A4/2 ./2 C5/2 ./2 B4/4   G#4/16
+        ./4 B4/2 ./2 E5/2 ./2 F5/4   E5/2 ./2 D5/2 ./2 C5/8
+        ./4 A4/2 ./2 B4/2 ./2 G#4/4  A4/16` },
+      { type: 'p', duty: 0.5, vol: 0.18, decay: 0.3, sustain: 0.4, notes: 'A3/16 A3/16 F3/16 E3/16 A3/16 D3/16 E3/16 A3/16' },
+      { type: 'w', vol: 0.8, notes: bass([['A2', 'E3'], ['A2', 'E3'], ['F2', 'C3'], ['E2', 'B2'], ['A2', 'E3'], ['D2', 'A2'], ['E2', 'B2'], ['A2', 'E3']], 'half') },
+    ],
+  },
   // 등장 전 긴장 (보스 방 앞, 컷신)
   tension: {
     bpm: 70, loop: true,
