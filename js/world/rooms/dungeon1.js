@@ -66,7 +66,7 @@ export const D1 = {
       name: '관측실', doors: { s: 'open' },
       map: ['______________', '______________', '___X______X___', '______________', '______________', '______________', '______________', '______________', '______________'],
       objs: [
-        { t: 'chest', tx: 11, ty: 2, id: 'd1_key2', item: 'key' },
+        { t: 'chest', tx: 11, ty: 2, id: 'd1_piece', item: 'piece' },
         { t: 'survey', tx: 7, ty: 5 },
         { t: 'enemy', k: 'bat', tx: 4, ty: 6 },
       ],
@@ -81,7 +81,7 @@ export const D1 = {
     '2:1,1': {
       name: '말뚝 방', doors: { e: 'open', w: 'open', n: 'locked:B' },
       map: ['__PPPP________', '__PPPP________', '__PPPP________', '__PPPP________', '__PPPP________', 'p_PPPP_p______', '__PPPP________', '__PPPP_____X__', '__PPPP________'],
-      objs: [{ t: 'enemy', k: 'beetle', tx: 10, ty: 3 }, { t: 'enemy', k: 'rocky', tx: 11, ty: 8 }],
+      objs: [{ t: 'enemy', k: 'beetle', tx: 10, ty: 3 }, { t: 'enemy', k: 'rocky', tx: 11, ty: 8 }, { t: 'chest', tx: 2, ty: 2, id: 'd1_key2', item: 'key' }],
     },
     '2:0,1': {
       name: '도면의 방', doors: { e: 'open' },
