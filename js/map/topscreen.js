@@ -25,6 +25,7 @@ export function currentView() {
   if (!G || !G.room) return 'ow';
   const r = G.room;
   if (G.topPage === 'chart') return 'pro';   // 지도책이 다른 쪽으로 펼쳐져 있음
+  if (G.topPage === 'copy') return 'copy';   // 측량국 천막의 사본
   if (r.dungeon) return `${r.area}:${viewFloor ?? r.p.floor}`;
   if (r.area === 'pro') return 'pro';
   return 'ow';
@@ -42,6 +43,23 @@ export function loadMemos(data = {}) {
   }
 }
 export function memoSnapshot() { return memoFor('ow').toDataURL(); }
+// 측량국 사본: 밤사이 베껴 간 메모 그림
+let copyImg = null, copyUrl = null;
+function copyImage() {
+  const url = G.flags.mira_copy_memo;
+  if (!url) return null;
+  if (url !== copyUrl) { copyUrl = url; copyImg = new Image(); copyImg.src = url; }
+  return copyImg.complete ? copyImg : null;
+}
+/** 사본에 든 메모 양(픽셀 수) */
+export function copyInk() {
+  const img = copyImage(); if (!img) return 0;
+  const c = document.createElement('canvas'); c.width = W; c.height = MAP_H;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, W, MAP_H).data; let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+  return n;
+}
 export function clearAllMemos() { for (const k of Object.keys(memos)) delete memos[k]; }
 export function memoInk(view = 'ow') {
   // 그린 양 (픽셀 수) — 판정·통계용
@@ -146,6 +164,14 @@ function drawInkMarks(ctx, view) {
     } else if (m.kind === 'plate') {      // 찍어 낸 판 모양 (다섯 칸 중 하나)
       if (prog < 0.3) continue;
       for (let k = 0; k < 5; k++) { const X = m.x - 24 + k * 10, Y = MAP_Y + m.y; ctx.fillRect(X, Y, 8, 1); ctx.fillRect(X, Y + 7, 8, 1); ctx.fillRect(X, Y, 1, 8); ctx.fillRect(X + 7, Y, 1, 8); if (k === m.idx) ctx.fillRect(X + 2, Y + 2, 4, 4); }
+    } else if (m.kind === 'hatch') {      // 새까맣게 덧칠 (빗금을 촘촘히)
+      const rows = Math.floor((m.ry * 2 / 2) * prog);
+      for (let k = 0; k < rows; k++) {
+        const yy = m.y - m.ry + k * 2, half = m.rx * Math.sqrt(Math.max(0, 1 - ((yy - m.y) / m.ry) ** 2));
+        const wob = Math.round(Math.sin(k * 1.7 + (m.seed || 0)) * 4);
+        ctx.fillRect(Math.round(m.x - half + wob), Math.round(MAP_Y + yy), Math.max(0, Math.round(half * 2 - Math.abs(wob))), 1);
+        if (k % 3 === 0) ctx.fillRect(Math.round(m.x - half * 0.9), Math.round(MAP_Y + yy + 1), Math.round(half * 1.6), 1);
+      }
     } else if (m.kind === 'scribble') {
       const n = Math.floor(60 * prog);
       for (let k = 0; k < n; k++) {
@@ -227,6 +253,7 @@ export function drawTop(dt) {
   if (G.room.area === 'pro' || G.room.area === 'scene' || G.topPage === 'chart') drawChart(ctx);
   else if (G.room.dungeon) drawDungeon(ctx);
   else drawIsland(ctx);
+  if (view === 'copy') drawCopy(ctx);
   // 숨은 글씨: 다 드러난 것은 그대로, 아니면 문지른 자리만
   for (const h of hiddenTexts(view)) {
     const { c } = hiddenCanvas(h);
@@ -244,7 +271,7 @@ export function drawTop(dt) {
   }
   // 머리줄
   ctx.fillStyle = SHADES[0]; ctx.fillRect(0, 0, W, MAP_Y);
-  const name = G.room.dungeon ? `${G.room.dungeon.short || G.room.dungeon.name} · ${G.room.dungeon.floors[viewFloor ?? G.room.p.floor]}` : (G.room.area === 'pro' ? '대륙 바다 지도' : G.mapTitle());
+  const name = view === 'copy' ? '측량국 사본 · 필사 M' : G.room.dungeon ? `${G.room.dungeon.short || G.room.dungeon.name} · ${G.room.dungeon.floors[viewFloor ?? G.room.p.floor]}` : (G.room.area === 'pro' ? '대륙 바다 지도' : G.mapTitle());
   text(ctx, name, 5, 3, 3, FONT_S);
   if (tool === 'lamp' && !G.inv.lamp) tool = 'pen';
   for (const b of buttons()) {
@@ -253,6 +280,17 @@ export function drawTop(dt) {
     text(ctx, b.label, b.x + (b.w - 2) / 2, 3, on ? 0 : 3, FONT_S, 'center');
   }
   if (toastT > 0) { box(ctx, 8, 168, 240, 20, 3, 0); text(ctx, toastMsg, 128, 172, 0, FONT_S, 'center'); }
+}
+
+// 사본: 섬 지도 위에 베껴 간 메모, 측량국 도장
+function drawCopy(ctx) {
+  const img = copyImage();
+  if (img) ctx.drawImage(img, 0, MAP_Y);
+  ctx.fillStyle = SHADES[0];
+  const X = 200, Y = MAP_Y + 132;
+  ctx.fillRect(X, Y, 44, 1); ctx.fillRect(X, Y + 29, 44, 1); ctx.fillRect(X, Y, 1, 30); ctx.fillRect(X + 43, Y, 1, 30);
+  text(ctx, '측량국', X + 22, Y + 4, 0, FONT_S, 'center');
+  text(ctx, '사본', X + 22, Y + 16, 0, FONT_S, 'center');
 }
 
 function drawTitleTop(ctx) {

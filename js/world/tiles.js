@@ -46,6 +46,10 @@ export const T = {
   'n': { draw: 'inkbeam', mini: 0, solid: true, erase: true, support: true },
   'A': { draw: 'paper', mini: 2, solid: true },
   'F': { draw: 'filled', mini: 2 },   // 목판으로 메운 구덩이
+  // 측량국 캠프 (목책, 아래가 벌어진 목책은 잉크만 지나감, 보급 상자는 시야를 가림)
+  'f': { draw: 'stake', mini: 0, solid: true },
+  'g': { draw: 'stakegap', mini: 0, solid: true, inkPass: true },
+  'x': { draw: 'crate', mini: 1, solid: true },
   // 프롤로그 바다
   'S': { draw: 'sea', mini: 1, solid: true },
 };

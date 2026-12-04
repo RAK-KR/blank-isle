@@ -228,6 +228,8 @@ export function sfx(name) {
     case 'frog': tone(B, t, 180, 0.05, { wave: 0.5, vol: 0.12, slide: 1.8 }); tone(B, t + 0.07, 200, 0.05, { wave: 0.5, vol: 0.1, slide: 1.8 }); break;
     case 'page': noise(B, t, 0.12, { vol: 0.18, rate: 1.1, decay: 0.1, hp: 3500 }); break;
     case 'erase': for (let i = 0; i < 3; i++) noise(B, t + i * 0.06, 0.05, { vol: 0.16, rate: 0.7, decay: 0.05, hp: 1800 }); break;
+    case 'clatter': for (let i = 0; i < 6; i++) { tone(B, t + i * 0.07, 1300 + (i % 3) * 400, 0.04, { wave: 0.125, vol: 0.12 }); noise(B, t + i * 0.07, 0.05, { vol: 0.14, rate: 0.9, decay: 0.04, hp: 2500 }); } break;
+    case 'alert': tone(B, t, 880, 0.08, { wave: 0.5, vol: 0.25 }); tone(B, t + 0.1, 1175, 0.16, { wave: 0.5, vol: 0.25 }); break;
     case 'scribble': for (let i = 0; i < 4; i++) noise(B, t + i * 0.07, 0.05, { vol: 0.12, rate: 1.3, decay: 0.04, hp: 4000 }); break;
     default: break;
   }

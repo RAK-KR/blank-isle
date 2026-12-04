@@ -234,6 +234,9 @@ export class Room {
         case 'inkwall': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.inkwall, X, Y); break;
         case 'inkbeam': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.inkbeam, X, Y); break;
         case 'paper': x.drawImage(TILE.paper, X, Y); break;
+        case 'stake': x.drawImage(TILE.stake, X, Y); break;
+        case 'stakegap': x.drawImage(TILE.stakegap, X, Y); break;
+        case 'crate': x.drawImage(TILE.crate, X, Y); break;
         case 'filled': x.drawImage(TILE.floor[0], X, Y); P(1, X, Y, 16, 16); P(2, X + 1, Y + 1, 14, 14); for (let j = 3; j < 15; j += 3) P(1, X + 2, Y + j, 12, 1); P(0, X + 5, Y + 5, 2, 5); P(0, X + 5, Y + 5, 5, 2); break;
         case 'hole': x.drawImage(TILE.hole, X, Y); break;
         case 'web': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.web, X, Y); break;
