@@ -1,13 +1,13 @@
 // 상자, 항아리, 미는 돌, 표지판, 주울 것, 장식들
 import { Ent, collides } from './entity.js';
-import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE } from '../gfx/sprites.js';
+import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE, SWITCH, GATE, ARCHIVE } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 import { sfx } from '../core/audio.js';
 
 const D = (ctx, img, x, y) => ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1));
 
 // ---------- 주울 것 ----------
-const PICK_IMG = { ink: 'ink', ink5: 'ink5', heart: 'heart', key: 'key', bigkey: 'bigkey', piece: 'piece', container: 'container', vine: 'vine' };
+const PICK_IMG = { ink: 'ink', ink5: 'ink5', heart: 'heart', key: 'key', bigkey: 'bigkey', piece: 'piece', container: 'container', vine: 'vine', scale: 'scale' };
 export class Pickup extends Ent {
   constructor(x, y, kind, opts = {}) {
     super(x, y);
@@ -27,7 +27,7 @@ export class Pickup extends Ent {
   draw(ctx, G) {
     if (this.life < 2 && Math.floor(this.t * 10) % 2) return;
     const img = ITEM[PICK_IMG[this.kind]];
-    const bob = this.kind === 'container' || this.kind === 'bigkey' || this.kind === 'piece' ? Math.round(Math.sin(this.t * 3) * 1.5) : 0;
+    const bob = this.kind === 'container' || this.kind === 'bigkey' || this.kind === 'piece' || this.kind === 'scale' ? Math.round(Math.sin(this.t * 3) * 1.5) : 0;
     D(ctx, img, this.x, this.y - this.z + bob);
   }
 }
@@ -69,6 +69,10 @@ export class Block extends Ent {
     const tx = Math.floor(nx / 16), ty = Math.floor((ny - 1) / 16);
     const inf = G.room.info(tx, ty);
     if (!inf || inf.solid || inf.pit || G.room.closedDoorAt(tx, ty)) return false;
+    if (tx <= 0 || ty <= 0 || tx >= 15 || ty >= 10) return false; // 벽 줄·출입구에는 못 들어감 (문을 막아 갇히지 않게)
+    // 문 바로 앞 칸에도 못 둠
+    const FRONT = { n: [[7, 1], [8, 1]], s: [[7, 9], [8, 9]], w: [[1, 5]], e: [[14, 5]] };
+    for (const dir of Object.keys(G.room.doors || {})) if (FRONT[dir].some(([c, r]) => c === tx && r === ty)) return false;
     const self = this;
     if (collides(G, { x: nx, y: ny, hw: 7, hh: 15 }, nx, ny, { ignore: o => o === self || o === G.player })) return false;
     this.moving = { fx: this.x, fy: this.y, tx: nx, ty: ny, t: 0 };
@@ -87,11 +91,19 @@ export class Block extends Ent {
 
 // ---------- 읽는 것 ----------
 export class Sign extends Ent {
-  constructor(x, y, text, kind = 'sign') { super(x, y); this.text = text; this.kind = kind; this.solid = kind !== 'faint'; this.hw = 7; this.hh = 10; }
-  interact(G) { G.say(null, this.text); return true; }
+  constructor(x, y, text, kind = 'sign', dim = null) { super(x, y); this.text = text; this.kind = kind; this.dim = dim; this.solid = kind === 'sign'; this.hw = 7; this.hh = 10; }
+  interact(G) {
+    // 등불 글씨: 등불을 가졌을 때만 읽힘 (선생님이 등불로만 읽히게 남긴 글씨)
+    if (this.kind === 'lampwrite') { if (G.inv.lamp) { G.say(null, '등불을 비추자 글씨가 떠올랐다.\n' + this.text); } else G.say(null, this.dim); return true; }
+    G.say(null, this.text); return true;
+  }
   draw(ctx, G) {
     if (this.kind === 'sign') D(ctx, SIGN, this.x, this.y);
-    else if (this.kind === 'faint') { // 벽의 희미한 글씨
+    else if (this.kind === 'lampwrite' && G.inv.lamp) { // 등불 빛에 떠오른 글씨
+      ctx.fillStyle = SHADES[0];
+      for (let i = 0; i < 7; i++) ctx.fillRect(Math.round(this.x - 10 + i * 3), Math.round(this.y - 11 + (i % 3 === 1 ? 1 : 0)), 2, 2);
+    }
+    else if (this.kind === 'faint' || this.kind === 'lampwrite') { // 벽의 희미한 글씨
       ctx.fillStyle = SHADES[2];
       for (let i = 0; i < 5; i++) ctx.fillRect(Math.round(this.x - 6 + i * 3), Math.round(this.y - 10 + (i % 2)), 2, 1);
     }
@@ -142,6 +154,7 @@ export class Decor extends Ent {
     const k = this.kind;
     if (k === 'house-a' || k === 'house-b') ctx.drawImage(k === 'house-a' ? HOUSE.a : HOUSE.b, this.x, this.y);
     else if (k === 'tower') ctx.drawImage(TOWER, this.x, this.y);
+    else if (k === 'archive') ctx.drawImage(ARCHIVE, this.x, this.y);
     else if (k === 'boat') ctx.drawImage(BOAT, Math.round(this.x - 16), Math.round(this.y - 13 + Math.round(Math.sin(this.t * 2))));
     else if (k === 'flag') { const f = Math.floor(this.t * 3) % 2; ctx.drawImage(FLAG, this.x, this.y + f, FLAG.width, FLAG.height - f); }
   }
@@ -168,5 +181,34 @@ export class DoorVine extends Ent {
     const w = Math.round(Math.sin(this.t * 3));
     ctx.drawImage(PLATE, Math.round(this.x - PLATE.width / 2) - 4, Math.round(this.y - 14) + w);
     ctx.drawImage(PLATE, Math.round(this.x - PLATE.width / 2) + 5, Math.round(this.y - 10) - w);
+  }
+}
+
+// 잉크 발판: 잉크(또는 솔)가 올라서면 딸깍. 한 번 누르면 그대로 (물 빼기, 빗장문 열기)
+export class InkSwitch extends Ent {
+  constructor(x, y, id, on) { super(x, y); this.id = id; this.on = on; this.hw = 6; this.hh = 6; this.layer = -1; this.inkSwitch = true; this.pressed = false; }
+  init(G) { this.pressed = !!G.flags[this.id]; }
+  press(G) {
+    if (this.pressed) return false;
+    this.pressed = true; G.flags[this.id] = true;
+    sfx('switch');
+    G.switchOn(this);
+    return true;
+  }
+  update(G) { if (!this.pressed) { const a = G.player.rect(), b = this.rect(); if (a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]) this.press(G); } }
+  draw(ctx) { D(ctx, this.pressed ? SWITCH.down : SWITCH.up, this.x, this.y); }
+}
+
+// 나무 빗장문: 깃발이 서면 위로 올라가 사라짐
+export class Gate extends Ent {
+  constructor(x, y, flag) { super(x, y); this.flag = flag; this.hw = 16; this.hh = 14; this.solid = true; this.lift = 0; this.layer = 0; }
+  init(G) { if (G.flags[this.flag]) this.dead = true; }
+  update(G, dt) {
+    if (G.flags[this.flag]) { this.solid = false; this.lift += dt * 30; if (this.lift > 22) this.dead = true; }
+  }
+  interact(G) { if (this.solid) { G.say(null, '굵은 빗장이 걸린 나무문이다.\n빗장 줄이 갈대숲 안쪽으로\n이어져 있다.'); return true; } return false; }
+  draw(ctx) {
+    const h = Math.max(0, GATE.height - Math.round(this.lift));
+    if (h > 0) ctx.drawImage(GATE, 0, Math.round(this.lift), GATE.width, h, Math.round(this.x - 16), Math.round(this.y - 22), GATE.width, h);
   }
 }

@@ -2,12 +2,13 @@
 import { OVERWORLD, OW_W, OW_H } from './rooms/overworld.js';
 import { INTERIORS } from './rooms/interiors.js';
 import { D1 } from './rooms/dungeon1.js';
+import { D2 } from './rooms/dungeon2.js';
 import { tileInfo } from './tiles.js';
 import { TILE, BIGTREE, SMALLTREE, BUSH, ROCK, POST, cv, DOOR_LOCK, DOOR_BOSS, FLAME } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 
 export const TS = 16, COLS = 16, ROWS = 11, RW = COLS * TS, RH = ROWS * TS;
-export const DUNGEONS = { d1: D1 };
+export const DUNGEONS = { d1: D1, d2: D2 };
 
 /** 방 id → { area, key, floor, gx, gy } */
 export function parseId(id) {
@@ -69,6 +70,12 @@ export class Room {
       if (ch === 'o' || ch === 'B') { this.markers.push({ ch, tx: c, ty: r }); g[r][c] = this.dungeon ? '_' : '.'; }
     }
     for (const ft of d.flagTiles || []) if (flags[ft.flag]) g[ft.ty][ft.tx] = ft.ch;
+    // 물 빼기: 스위치를 누른 뒤로는 물이 바닥이 됨
+    if (d.drain && flags[d.drain]) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c] === 'w') g[r][c] = this.dungeon ? '_' : '.';
+    // 태운 거미줄
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c] === 'Y' && flags[`web_${this.id}_${c}_${r}`]) g[r][c] = '_';
+    // 다 맞춘 횃불
+    if (d.torchPuzzle && flags[d.torchPuzzle.flag]) for (const [c, r] of d.torchPuzzle.torches) g[r][c] = 't';
     if (d.trapPit && flags[d.trapChest || 'd1_trap']) {
       const t = d.trapPit;
       for (let y = t.y0; y <= t.y1; y++) for (let x = t.x0; x <= t.x1; x++) g[y][x] = 'P';
@@ -149,6 +156,15 @@ export class Room {
     for (const d of Object.values(this.doors)) this.drawDoor(ctx, d, ox, oy);
   }
 
+  /** 등불 빛 안의 투명 먹 다리만 그림 */
+  drawBridges(ctx, ox, oy, cx, cy, r) {
+    for (let rr = 0; rr < ROWS; rr++) for (let c = 0; c < COLS; c++) {
+      if (this.grid[rr][c] !== 'i') continue;
+      if (Math.hypot(c * TS + 8 - cx, rr * TS + 8 - cy) > r) continue;
+      ctx.drawImage(TILE.bridge, ox + c * TS, oy + rr * TS);
+    }
+  }
+
   drawDoor(ctx, d, ox, oy) {
     const cells = DOOR_CELLS[d.dir];
     if (d.open) return;
@@ -206,6 +222,10 @@ export class Room {
         case 'shelf': P(0, X, Y, 16, 16); P(1, X + 1, Y + 1, 14, 14); for (let k = 0; k < 3; k++) { P(0, X + 1, Y + 5 + k * 5, 14, 1); P(2, X + 2 + k * 3, Y + 2 + k * 5, 2, 3); P(3, X + 7 + k * 2, Y + 2 + k * 5, 2, 3); } break;
         case 'exit': x.drawImage(TILE.wood[0], X, Y); P(1, X, Y + 8, 16, 8); P(0, X, Y + 12, 16, 4); break;
         case 'water': P(1, X, Y, 16, 16); break;
+        case 'reeds': x.drawImage(TILE.reeds, X, Y); break;
+        case 'hole': x.drawImage(TILE.hole, X, Y); break;
+        case 'web': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.web, X, Y); break;
+        case 'torchOff': x.drawImage(TILE.floor[0], X, Y); P(0, X + 5, Y + 6, 6, 10); P(1, X + 6, Y + 7, 4, 8); P(0, X + 3, Y + 4, 10, 3); P(1, X + 4, Y + 5, 8, 1); P(0, X + 6, Y + 2, 4, 2); break;
         default: break;
       }
     }

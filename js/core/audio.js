@@ -219,6 +219,15 @@ export function sfx(name) {
     case 'splash': noise(B, t, 0.3, { vol: 0.25, rate: 0.5, decay: 0.28, hp: 600 }); break;
     case 'collapse': noise(B, t, 0.8, { vol: 0.4, rate: 0.06, decay: 0.7 }); break;
     case 'ink_squeak': tone(B, t, 1500, 0.05, { wave: 0.25, vol: 0.15, slide: 1.5 }); tone(B, t + 0.06, 1800, 0.06, { wave: 0.25, vol: 0.12, slide: 0.8 }); break;
+    case 'switch': tone(B, t, 660, 0.04, { wave: 0.5, vol: 0.2 }); noise(B, t, 0.06, { vol: 0.2, rate: 0.4, decay: 0.05 }); tone(B, t + 0.06, 990, 0.06, { wave: 0.5, vol: 0.18 }); break;
+    case 'drain': noise(B, t, 1.6, { vol: 0.3, rate: 0.1, decay: 1.5, hp: 200 }); tone(B, t, 220, 1.2, { wave: 0.125, vol: 0.08, slide: 0.4 }); break;
+    case 'lamp': tone(B, t, 520, 0.08, { wave: 0.25, vol: 0.1, slide: 1.4 }); break;
+    case 'fire': noise(B, t, 0.35, { vol: 0.25, rate: 0.3, decay: 0.3, hp: 900 }); tone(B, t, 300, 0.15, { wave: 0.5, vol: 0.1, slide: 2 }); break;
+    case 'burn': noise(B, t, 0.5, { vol: 0.3, rate: 0.45, decay: 0.45, hp: 1200 }); break;
+    case 'gust': noise(B, t, 0.4, { vol: 0.22, rate: 0.9, decay: 0.35, hp: 2500 }); break;
+    case 'frog': tone(B, t, 180, 0.05, { wave: 0.5, vol: 0.12, slide: 1.8 }); tone(B, t + 0.07, 200, 0.05, { wave: 0.5, vol: 0.1, slide: 1.8 }); break;
+    case 'page': noise(B, t, 0.12, { vol: 0.18, rate: 1.1, decay: 0.1, hp: 3500 }); break;
+    case 'scribble': for (let i = 0; i < 4; i++) noise(B, t + i * 0.07, 0.05, { vol: 0.12, rate: 1.3, decay: 0.04, hp: 4000 }); break;
     default: break;
   }
 }

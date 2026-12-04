@@ -64,12 +64,93 @@ function line(ctx, x0, y0, x1, y1, erase) {
   }
 }
 
-// 위 화면 단추 영역
-const BTN = [
+// 위 화면 단추 영역 (등불은 얻은 뒤에만)
+const BTN_ALL = [
+  { id: 'lamp', x: 134, w: 32, label: '등불' },
   { id: 'pen', x: 168, w: 26, label: '펜' },
   { id: 'eraser', x: 196, w: 30, label: '지움' },
   { id: 'clear', x: 228, w: 26, label: '비움' },
 ];
+const buttons = () => BTN_ALL.filter(b => b.id !== 'lamp' || (G && G.inv.lamp));
+
+// ---------- 등불로 문질러 드러나는 숨은 글씨 ----------
+const reveal = {};     // view → 문지른 자리 캔버스
+let rubMoves = 0, rubPos = null, rubEmptySaid = false;
+function revealFor(view) {
+  if (!reveal[view]) { const c = document.createElement('canvas'); c.width = W; c.height = MAP_H; c.getContext('2d', { willReadFrequently: true }); reveal[view] = c; }
+  return reveal[view];
+}
+/** 지금 이 보기(view)에 숨어 있는 글씨들 */
+function hiddenTexts(view) {
+  const out = [];
+  if (view === 'ow' && G.flags.boss_d2 && G.inv.westMap) out.push({ id: 'act1', x: 128, y: 112, lines: ['이 지도는 일부러 틀리게 그렸다.', '틀린 곳마다 등불을 비춰라.  — G'] });
+  return out;
+}
+const hiddenCache = {};
+function hiddenCanvas(h) {
+  if (hiddenCache[h.id]) return hiddenCache[h.id];
+  const c = document.createElement('canvas'); c.width = W; c.height = MAP_H;
+  const x = c.getContext('2d');
+  // 종이 쪽지 위에 쓴 글씨 (지도 그림 위에서도 읽히게)
+  x.font = FONT_S;
+  const w = Math.ceil(Math.max(...h.lines.map(l => x.measureText(l).width))) + 12, hh = h.lines.length * 13 + 6;
+  const X = Math.round(h.x - w / 2), Y = h.y - 4;
+  x.fillStyle = SHADES[3]; x.fillRect(X, Y, w, hh);
+  x.fillStyle = SHADES[1];
+  for (let i = 0; i < w; i += 2) { x.fillRect(X + i, Y, 1, 1); x.fillRect(X + i, Y + hh - 1, 1, 1); }
+  for (let j = 0; j < hh; j += 2) { x.fillRect(X, Y + j, 1, 1); x.fillRect(X + w - 1, Y + j, 1, 1); }
+  h.lines.forEach((ln, i) => text(x, ln, h.x, h.y + i * 13, 0, FONT_S, 'center'));
+  const d = x.getImageData(0, 0, W, MAP_H).data, px = [];
+  for (let i = 0; i < W * MAP_H; i++) if (d[i * 4 + 3] > 0) px.push(i);
+  hiddenCache[h.id] = { c, px };
+  return hiddenCache[h.id];
+}
+function rub(view, x, y) {
+  const m = revealFor(view).getContext('2d');
+  m.fillStyle = '#000'; m.beginPath(); m.arc(x, y, 10, 0, Math.PI * 2); m.fill();
+  if (++rubMoves % 6 === 0) checkReveal(view);
+}
+function checkReveal(view) {
+  const hs = hiddenTexts(view);
+  if (!hs.length) return;
+  const md = revealFor(view).getContext('2d').getImageData(0, 0, W, MAP_H).data;
+  for (const h of hs) {
+    if (G.flags['revealed_' + h.id]) continue;
+    const { px } = hiddenCanvas(h);
+    let n = 0; for (const i of px) if (md[i * 4 + 3] > 0) n++;
+    if (n / px.length > 0.6) { G.flags['revealed_' + h.id] = true; G.onReveal && G.onReveal(h.id); }
+  }
+}
+
+// ---------- 잉크가 지도에 끄적인 표시 ----------
+const markStart = new WeakMap();
+export function addInkMark(mark) {
+  G.flags.inkmarks = G.flags.inkmarks || [];
+  G.flags.inkmarks.push(mark);
+  markStart.set(mark, G.t);
+}
+function drawInkMarks(ctx, view) {
+  for (const m of G.flags.inkmarks || []) {
+    if (m.view !== view) continue;
+    if (!markStart.has(m)) markStart.set(m, -99);
+    const prog = Math.min(1, (G.t - markStart.get(m)) / 1.2);
+    ctx.fillStyle = SHADES[0];
+    const dot = (x, y) => ctx.fillRect(Math.round(x), Math.round(MAP_Y + y), 2, 2);
+    if (m.kind === 'circle') {
+      const n = Math.floor(90 * prog);
+      for (let k = 0; k < n; k++) {
+        const a = -1.2 + k / 80 * Math.PI * 2, wob = 1 + Math.sin(k * 0.7 + (m.seed || 0)) * 0.05;
+        dot(m.x + Math.cos(a) * m.rx * wob, m.y + Math.sin(a) * m.ry * wob);
+      }
+    } else if (m.kind === 'scribble') {
+      const n = Math.floor(60 * prog);
+      for (let k = 0; k < n; k++) {
+        const u = k / 60;
+        dot(m.x - m.rx + u * m.rx * 2 + Math.sin(k * 1.9) * 3, m.y + Math.sin(k * 2.7 + (m.seed || 0)) * m.ry);
+      }
+    }
+  }
+}
 
 export function initTop(game) {
   G = game;
@@ -77,7 +158,7 @@ export function initTop(game) {
     const [x, y] = toCanvas(topCanvas, e);
     e.preventDefault();
     if (y < MAP_Y) {
-      for (const b of BTN) if (x >= b.x && x < b.x + b.w) {
+      for (const b of buttons()) if (x >= b.x && x < b.x + b.w) {
         if (b.id === 'clear') {
           if (clearArm > 0) { memoFor(currentView()).getContext('2d').clearRect(0, 0, W, MAP_H); clearArm = 0; sfx('door'); }
           else { clearArm = 2; toast('한 번 더 누르면 이 지도의 메모를 모두 지워요'); sfx('select'); }
@@ -94,19 +175,31 @@ export function initTop(game) {
     if (!G.canMemo()) return;
     topCanvas.setPointerCapture(e.pointerId);
     drawing = [x, y - MAP_Y];
+    if (tool === 'lamp') { rubPos = [x, y - MAP_Y]; rub(currentView(), x, y - MAP_Y); return; }
     line(memoFor(currentView()).getContext('2d'), x, y - MAP_Y, x, y - MAP_Y, tool === 'eraser');
     G.onMemo && G.onMemo();
   });
   topCanvas.addEventListener('pointermove', e => {
     if (!drawing) return;
     const [x, y] = toCanvas(topCanvas, e);
+    if (tool === 'lamp') { rubPos = [x, y - MAP_Y]; rub(currentView(), x, y - MAP_Y); drawing = [x, y - MAP_Y]; return; }
     line(memoFor(currentView()).getContext('2d'), drawing[0], drawing[1], x, y - MAP_Y, tool === 'eraser');
     drawing = [x, y - MAP_Y];
   });
-  const end = () => { drawing = null; };
+  const end = () => {
+    if (drawing && tool === 'lamp') {
+      const v = currentView();
+      checkReveal(v);
+      if (!hiddenTexts(v).length && !rubEmptySaid) { rubEmptySaid = true; toast('등불을 비춰 봤지만 아무것도 떠오르지 않는다.'); }
+      revealFor(v).getContext('2d').clearRect(0, 0, W, MAP_H);
+    }
+    drawing = null; rubPos = null;
+  };
   topCanvas.addEventListener('pointerup', end);
   topCanvas.addEventListener('pointercancel', end);
 }
+let scratchCv = null;
+function scratch() { if (!scratchCv) { scratchCv = document.createElement('canvas'); scratchCv.width = W; scratchCv.height = MAP_H; } return scratchCv; }
 export function toast(msg) { toastMsg = msg; toastT = 2.5; }
 export function resetViewFloor() { viewFloor = null; }
 
@@ -130,12 +223,27 @@ export function drawTop(dt) {
   if (G.room.area === 'pro' || G.room.area === 'scene') drawChart(ctx);
   else if (G.room.dungeon) drawDungeon(ctx);
   else drawIsland(ctx);
+  // 숨은 글씨: 다 드러난 것은 그대로, 아니면 문지른 자리만
+  for (const h of hiddenTexts(view)) {
+    const { c } = hiddenCanvas(h);
+    if (G.flags['revealed_' + h.id]) { if (tool === 'lamp') ctx.drawImage(c, 0, MAP_Y); continue; } // 등불을 들었을 때만 보임
+    const tmp = scratch(); const tx = tmp.getContext('2d');
+    tx.clearRect(0, 0, W, MAP_H); tx.globalCompositeOperation = 'source-over'; tx.drawImage(c, 0, 0);
+    tx.globalCompositeOperation = 'destination-in'; tx.drawImage(revealFor(view), 0, 0); tx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(tmp, 0, MAP_Y);
+  }
+  drawInkMarks(ctx, view);
   ctx.drawImage(memoFor(view), 0, MAP_Y);
+  if (rubPos) { // 등불 빛
+    ctx.fillStyle = SHADES[1];
+    for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2 + G.t * 2; ctx.fillRect(Math.round(rubPos[0] + Math.cos(a) * 11), Math.round(MAP_Y + rubPos[1] + Math.sin(a) * 11), 1, 1); }
+  }
   // 머리줄
   ctx.fillStyle = SHADES[0]; ctx.fillRect(0, 0, W, MAP_Y);
-  const name = G.room.dungeon ? `${G.room.dungeon.name} · ${G.room.dungeon.floors[viewFloor ?? G.room.p.floor]}` : (G.room.area === 'pro' ? '대륙 바다 지도' : G.mapTitle());
+  const name = G.room.dungeon ? `${G.room.dungeon.short || G.room.dungeon.name} · ${G.room.dungeon.floors[viewFloor ?? G.room.p.floor]}` : (G.room.area === 'pro' ? '대륙 바다 지도' : G.mapTitle());
   text(ctx, name, 5, 3, 3, FONT_S);
-  for (const b of BTN) {
+  if (tool === 'lamp' && !G.inv.lamp) tool = 'pen';
+  for (const b of buttons()) {
     const on = b.id === tool;
     ctx.fillStyle = SHADES[on ? 3 : 1]; ctx.fillRect(b.x, 2, b.w - 2, 12);
     text(ctx, b.label, b.x + (b.w - 2) / 2, 3, on ? 0 : 3, FONT_S, 'center');
@@ -196,6 +304,7 @@ function drawIsland(ctx) {
     for (let j = 0; j < ch; j += 3) { ctx.fillRect(X + 1, Y + j, 1, 1); ctx.fillRect(X + cw - 2, Y + j, 1, 1); }
     // 탑 모양
     if (key === '1,4') { ctx.fillRect(X + 13, Y + 5, 6, 12); ctx.fillStyle = SHADES[3]; ctx.fillRect(X + 15, Y + 13, 2, 4); }
+    if (key === '6,5') { ctx.fillRect(X + 9, Y + 5, 14, 3); ctx.fillRect(X + 10, Y + 8, 2, 7); ctx.fillRect(X + 20, Y + 8, 2, 7); ctx.fillRect(X + 15, Y + 10, 3, 5); for (let i = 6; i < 26; i += 3) ctx.fillRect(X + i, Y + 17, 2, 1); }
   }
   // 가 본 화면
   for (const key of Object.keys(OVERWORLD)) {
@@ -249,7 +358,9 @@ function drawDungeon(ctx) {
   if (!cells.length) return;
   const minX = Math.min(...cells.map(c => c.x)), maxX = Math.max(...cells.map(c => c.x));
   const minY = Math.min(...cells.map(c => c.y)), maxY = Math.max(...cells.map(c => c.y));
-  const BW = 52, BH = 34, GAP = 8;
+  // 방 상자 크기: 층이 넓으면 화면 안에 들어오게 줄임
+  const GAP = 8, nx = maxX - minX + 1, ny = maxY - minY + 1;
+  const BW = Math.min(52, Math.floor((W - 46 - GAP * (nx - 1)) / nx)), BH = Math.min(34, Math.floor((MAP_H - 12 - GAP * (ny - 1)) / ny));
   const totalW = (maxX - minX + 1) * BW + (maxX - minX) * GAP, totalH = (maxY - minY + 1) * BH + (maxY - minY) * GAP;
   const ox = 40 + Math.round((W - 44 - totalW) / 2), oy = MAP_Y + Math.round((MAP_H - totalH) / 2);
   for (const c of cells) {
