@@ -22,6 +22,14 @@ export class Ink extends Ent {
     this.fear = false; this.scanT = 0;
   }
   setEmote(ch, dur = 1.4) { this.emote = { ch, t: dur }; }
+  /** 지우개를 피함: 옆으로 폴짝 */
+  dodge(G, p) {
+    const side = (p.dir === 'up' || p.dir === 'down') ? [18, 0] : [0, 14];
+    const s = Math.random() < 0.5 ? 1 : -1;
+    this.x += side[0] * s; this.y += side[1] * s; this.z = 6;
+    this.setEmote('sweat', 1.2); sfx('ink_squeak');
+    if (!G.flags.ink_eraser_said) { G.flags.ink_eraser_said = true; G.toast('잉크가 질겁하며 피했다.'); }
+  }
   reset() { if (this.carry) this.carry.carriedBy = false; this.mode = 'follow'; this.carry = null; this.z = 0; this.emote = null; }
   get busy() { return this.mode !== 'follow'; }
 
@@ -80,7 +88,7 @@ export class Ink extends Ent {
     // 물가: 머리 위로
     const near = (cx, cy) => { const i = G.room.info(Math.floor(cx / 16), Math.floor(cy / 16)); return i && i.water; };
     const wet = [[0, 0], [-14, 0], [14, 0], [0, -16], [0, 12], [-12, -12], [12, -12], [-12, 10], [12, 10]].some(([ox, oy]) => near(p.x + ox, p.y - 4 + oy));
-    this.ride = wet && !p.fall;
+    this.ride = (wet || (G.raining && G.raining())) && !p.fall;
     this.flat = !this.ride && this.idle > 6;
     if (this.ride) {
       const k = Math.min(1, dt * 12);

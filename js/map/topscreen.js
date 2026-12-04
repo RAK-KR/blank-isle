@@ -24,6 +24,7 @@ function memoFor(view) {
 export function currentView() {
   if (!G || !G.room) return 'ow';
   const r = G.room;
+  if (G.topPage === 'chart') return 'pro';   // 지도책이 다른 쪽으로 펼쳐져 있음
   if (r.dungeon) return `${r.area}:${viewFloor ?? r.p.floor}`;
   if (r.area === 'pro') return 'pro';
   return 'ow';
@@ -142,6 +143,9 @@ function drawInkMarks(ctx, view) {
         const a = -1.2 + k / 80 * Math.PI * 2, wob = 1 + Math.sin(k * 0.7 + (m.seed || 0)) * 0.05;
         dot(m.x + Math.cos(a) * m.rx * wob, m.y + Math.sin(a) * m.ry * wob);
       }
+    } else if (m.kind === 'plate') {      // 찍어 낸 판 모양 (다섯 칸 중 하나)
+      if (prog < 0.3) continue;
+      for (let k = 0; k < 5; k++) { const X = m.x - 24 + k * 10, Y = MAP_Y + m.y; ctx.fillRect(X, Y, 8, 1); ctx.fillRect(X, Y + 7, 8, 1); ctx.fillRect(X, Y, 1, 8); ctx.fillRect(X + 7, Y, 1, 8); if (k === m.idx) ctx.fillRect(X + 2, Y + 2, 4, 4); }
     } else if (m.kind === 'scribble') {
       const n = Math.floor(60 * prog);
       for (let k = 0; k < n; k++) {
@@ -220,7 +224,7 @@ export function drawTop(dt) {
   ctx.fillStyle = SHADES[3]; ctx.fillRect(0, 0, W, 192);
   const view = currentView();
   if (G.mode === 'title') { drawTitleTop(ctx); return; }
-  if (G.room.area === 'pro' || G.room.area === 'scene') drawChart(ctx);
+  if (G.room.area === 'pro' || G.room.area === 'scene' || G.topPage === 'chart') drawChart(ctx);
   else if (G.room.dungeon) drawDungeon(ctx);
   else drawIsland(ctx);
   // 숨은 글씨: 다 드러난 것은 그대로, 아니면 문지른 자리만

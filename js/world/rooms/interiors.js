@@ -18,6 +18,28 @@ export const INTERIORS = {
     exit: { to: 'ow:4,6', x: 56, y: 78 },
     objs: [{ t: 'npc', id: 'bori', tx: 8, ty: 4 }],
   },
+  'in:cave': {
+    name: '절벽 속 굴', music: 'cliff', dark: true, cave: true, exit: { to: 'ow:0,4', x: 120, y: 40 },
+    map: [
+      '########Q#######',
+      '#___##_____#___#',
+      '#_#_##_###_#_#_#',
+      '#_#____#Y__#_#_#',
+      '#_####_#_###_#_#',
+      '#______#_____#_#',
+      '###_####_###_#_#',
+      '#___#____#___#_#',
+      '#_###_##_#_###_#',
+      '#_____#_______Y#',
+      '#######Q########',
+    ],
+    objs: [
+      { t: 'door', tx: 7, ty: 10, to: 'ow:0,4', ax: 120, ay: 80 },
+      { t: 'door', tx: 8, ty: 0, to: 'ow:0,3', ax: 120, ay: 126 },
+      { t: 'chest', tx: 14, ty: 8, id: 'cave_ink', item: 'ink20' },
+      { t: 'enemy', k: 'bat', tx: 3, ty: 5 }, { t: 'enemy', k: 'bat', tx: 10, ty: 7 },
+    ],
+  },
   'in:shop': {
     name: '가게', music: 'village',
     map: [

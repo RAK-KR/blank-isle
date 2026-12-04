@@ -6,6 +6,7 @@ import { sfx } from '../core/audio.js';
 import { fireRope, updateRope, drawRope } from '../items/rope.js';
 import { Block } from './objects.js';
 import { useLamp } from '../items/lamp.js';
+import { useEraser } from '../items/eraser.js';
 
 const SPEED = 66, SWING = 0.22, HAND = 6;
 const DIR_ANG = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
@@ -33,6 +34,7 @@ export class Player extends Ent {
   update(G, dt) {
     if (this.iframes > 0) this.iframes -= dt;
     if (this.lampT > 0) this.lampT -= dt;
+    if (this.eraseT > 0) this.eraseT -= dt;
     if (this.fall > 0) {
       this.fall -= dt;
       if (this.fall <= 0) G.afterFall();
@@ -71,6 +73,7 @@ export class Player extends Ent {
       const it = G.inv.slots[b];
       if (it === 'rope' && !this.rope) { fireRope(G, this); return; }
       if (it === 'lamp') { useLamp(G, this); return; }
+      if (it === 'eraser') { if (!(this.eraseT > 0)) useEraser(G, this); return; }
       if (it === 'inkcmd') { if (G.ink) G.ink.command(G); return; }
       if (!it) G.toast('비어 있는 칸이다. 메뉴(Enter)에서 도구를 고르자.');
     }
@@ -175,6 +178,7 @@ export class Player extends Ent {
     ctx.drawImage(blink ? s.f : s.n, Math.round(this.x - s.n.width / 2 + ldx * lunge), Math.round(this.y - s.n.height + 1 + ldy * lunge));
     if (sword && this.dir !== 'up') sword();
     if (this.lampT > 0) { const [lx, ly] = this.frontPoint(9); ctx.drawImage(ITEM.lamp, Math.round(lx - 5), Math.round(ly - 8)); }
+    if (this.eraseT > 0) { const [lx, ly] = this.frontPoint(9 + Math.round(Math.sin(this.eraseT * 40) * 2)); ctx.drawImage(ITEM.eraser, Math.round(lx - 5), Math.round(ly - 6)); }
     if (this.rope && this.dir !== 'up') drawRope(ctx, this);
   }
 }
