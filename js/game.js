@@ -88,7 +88,7 @@ export class Game {
 
   spawnRoom() {
     const r = this.room, d = r.def;
-    this.ents = []; this.barriers = []; this.doors = []; this.zones = []; this.bossBar = null; this.fogLevel = 0;
+    this.ents = []; this.barriers = []; this.doors = []; this.zones = []; this.bossBar = null; this.fogLevel = 0; this.barrierSaid = false;
     clearFx('room');
     const at = (tx, ty) => [tx * 16 + 8, ty * 16 + 15];
     for (const o of d.objs || []) {
@@ -108,7 +108,7 @@ export class Game {
         case 'trapchest': { const c = new Chest(x, y, o.id, null, { trap: true }); c.init(this); if (!c.opened) this.ents.push(c); break; }
         case 'piece': if (!this.flags['got_' + o.id]) this.ents.push(new Pickup(x, y, 'piece', { id: o.id })); break;
         case 'well': this.ents.push(new Well(x, y)); break;
-        case 'enemy': if (!(o.flag && this.flags[o.flag])) { const E = ENEMY_KINDS[o.k]; const e = new E(x, y); if (o.flag) e.flag = o.flag; this.ents.push(e); } break;
+        case 'enemy': if (!(o.flag && this.flags[o.flag])) { const E = ENEMY_KINDS[o.k]; const e = new E(x, y); if (o.flag) e.flag = o.flag; this.placeFree(e); this.ents.push(e); } break;
         case 'event': this.zones.push(o); break;
         case 'barrier': this.barriers.push([o.x, o.y, o.x + o.w, o.y + o.h]); break;
         case 'fog': this.fogLevel = o.level ?? 0.55; break;
@@ -125,6 +125,18 @@ export class Game {
     }
     if (d.boss === 'boar' && !this.flags['boss_' + r.area]) { this.boss = new Boar(128, 96); this.ents.push(this.boss); }
     else this.boss = null;
+  }
+
+  /** 막힌 자리에 생긴 것을 가장 가까운 빈 칸으로 옮김 (나무에 박히는 일 방지) */
+  placeFree(e) {
+    const opts = e.moveOpts || {};
+    const free = (x, y) => !this.room.blocked(x - e.hw, y - e.hh, x + e.hw, y, opts);
+    if (free(e.x, e.y)) return;
+    for (let rad = 1; rad <= 6; rad++) for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
+      const x = e.x + dx * 16, y = e.y + dy * 16;
+      if (free(x, y)) { e.x = x; e.y = y; console.warn('spawn moved', this.room.id, e.constructor.name); return; }
+    }
   }
 
   onEnter() {
@@ -170,6 +182,10 @@ export class Game {
     if (this.mode !== 'play') return;
 
     if (!this.busy) this.checkTouches();
+    if (!this.busy && this.barriers.length && !this.barrierSaid) {
+      const pr = p.rect(), near = [pr[0] - 2, pr[1], pr[2] + 2, pr[3]];
+      if (this.barriers.some(b => overlap(near, b))) { this.barrierSaid = true; this.say(null, '안개가 너무 짙어 한 발짝 앞도 보이지 않는다.\n더 들어가면 길을 잃을 것 같다.\n(늪은 다음 업데이트에서 열립니다)'); }
+    }
     this.checkTiles();
     this.checkEdges();
   }
@@ -652,13 +668,21 @@ export class Game {
 
 // 게임보이식 안개: 흐르는 구름 무늬를 점 격자(디더)로 찍음
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+const fogCv = document.createElement('canvas'); fogCv.width = 128; fogCv.height = 88;
+const fogCtx = fogCv.getContext('2d');
+const fogImg = fogCtx.createImageData(128, 88);
 export function drawFog(ctx, t, level, oy) {
-  ctx.fillStyle = SHADES[3];
-  for (let y = 0; y < 176; y += 2) for (let x = 0; x < 256; x += 2) {
+  const d = fogImg.data, c = [155, 188, 15];
+  for (let j = 0; j < 88; j++) for (let i = 0; i < 128; i++) {
+    const x = i * 2, y = j * 2;
     const n = (Math.sin(x * 0.045 + t * 0.5) + Math.sin(y * 0.07 - t * 0.27 + x * 0.012) + Math.sin((x - y) * 0.021 + t * 0.15)) / 6 + 0.5;
     const v = n * 0.9 + level - 0.55 + (x / 256 - 0.5) * 0.35;
-    if (v > BAYER[((y >> 1) & 3) * 4 + ((x >> 1) & 3)]) ctx.fillRect(x, y + oy, 2, 2);
+    const k = (j * 128 + i) * 4;
+    if (v > BAYER[(j & 3) * 4 + (i & 3)]) { d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; } else d[k + 3] = 0;
   }
+  fogCtx.putImageData(fogImg, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(fogCv, 0, oy, 256, 176);
 }
 
 function drawHeart(ctx, x, y, v) {

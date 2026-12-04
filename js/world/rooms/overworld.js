@@ -234,7 +234,7 @@ export const OVERWORLD = {
       { t: 'flag', x: 216, y: 6 },
       { t: 'sign', tx: 6, ty: 3, text: '벼랑 너머 북쪽 바닷가에\n낯선 깃발 두 개가 꽂혀 있다.' },
       { t: 'chest', tx: 9, ty: 4, id: 'ow_cliff', item: 'ink20' },
-      { t: 'enemy', k: 'beetle', tx: 3, ty: 6 },
+      { t: 'enemy', k: 'beetle', tx: 5, ty: 6 },
     ],
   },
 };
