@@ -120,7 +120,7 @@ export class Guard extends Ent {
   }
   watch(G, dt) {
     const p = G.player;
-    if (!p || p.fall > 0) return;
+    if (!p || p.fall > 0 || G.graceT > 0) return;   // 화면에 막 들어온 1.5초는 봐줌
     // 몸 위·아래 두 점 중 하나라도 보이면
     const seen = this.sees(p.x, p.y - 3) || this.sees(p.x, p.y - 12);
     if (seen) {

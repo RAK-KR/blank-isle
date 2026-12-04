@@ -556,7 +556,7 @@ export const EVENTS = {
   },
   async haro_meet(S, G) {
     const f = G.flags;
-    f.met_haro = true;
+    f.met_haro = true; G.save();
     await S.wait(0.5);
     await S.say('하로', '어이, 꼬마!\n측량국 천막에서 기어 나오다니\n간도 크구나.');
     await S.say('하로', '나는 뱃사공 하로다.\n할멈 심부름으로 고기 잡으러 왔지.');
@@ -564,6 +564,8 @@ export const EVENTS = {
     if (c === 0) await EVENTS.boat_ride(S, G, 'ow:4,7', 104, 108);
   },
   async boat_ride(S, G, to, x, y) {
+    const first = to === 'ow:4,7' && !G.flags.camp_done;
+    if (first) G.flags.camp_done = true;      // 옮기기 전에 표시해야 도착하자마자 저장됨
     await S.fade(1, 0.6);
     S.sfx('splash');
     await S.wait(0.6);
@@ -571,8 +573,7 @@ export const EVENTS = {
     G.player.dir = 'up';
     S.banner(to === 'ow:4,7' ? '남쪽 해변' : '캠프 뒤 바위 해안', 1.6);
     await S.fade(-1, 0.6);
-    if (to === 'ow:4,7' && !G.flags.camp_done) {
-      G.flags.camp_done = true; G.save();
+    if (first) {
       await S.say('하로', '다 왔다.\n그 까만 녀석이랑 잘 다녀라.');
       await S.say(null, '…미라를 만나 봐야겠다.');
     }

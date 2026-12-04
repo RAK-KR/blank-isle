@@ -199,7 +199,7 @@ export const OVERWORLD = {
     ],
   },
   '2,1': {
-    name: '캠프 울타리', music: 'camp', camp: true,
+    name: '캠프 울타리', music: 'camp', camp: true, safe: [8, 60],
     map: [
       'wwwwwwwwwwwwwwww',
       'wwwwwwwwwfffffff',
@@ -221,7 +221,7 @@ export const OVERWORLD = {
     ],
   },
   '3,1': {
-    name: '캠프 마당', music: 'camp', camp: true,
+    name: '캠프 마당', music: 'camp', camp: true, safe: [8, 127],
     map: [
       'fffffff..fffffff',
       'f..............f',
@@ -242,14 +242,14 @@ export const OVERWORLD = {
     ],
   },
   '3,0': {
-    name: '감찰관 천막 앞', music: 'camp', camp: true,
+    name: '감찰관 천막 앞', music: 'camp', camp: true, safe: [120, 172],
     map: [
       'ffffffffffffffff',
       'f.....hhh....x.f',
       'f..x..hhh......f',
       'f.....hDh..x...f',
       'f..............f',
-      'f..x.......x...f',
+      'f..x..xxx..x...f',
       'f..............f',
       'f.....x..x.....f',
       'f..............f',
@@ -260,7 +260,7 @@ export const OVERWORLD = {
       { t: 'tentbig', x: 96, y: 16 },
       { t: 'door', tx: 7, ty: 3, to: 'in:tent', ax: 128, ay: 150 },
       { t: 'guard', tx: 1, ty: 6, route: [[1, 6], [14, 6]] },
-      { t: 'guard', tx: 11, ty: 2, look: ['left', 'down', 'right', 'down'], lookDur: 1.6 },
+      { t: 'guard', tx: 12, ty: 4, look: ['left', 'down', 'left', 'up'], lookDur: 1.6 },
     ],
   },
   '4,1': {

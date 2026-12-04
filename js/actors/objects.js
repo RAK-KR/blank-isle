@@ -244,7 +244,7 @@ export class Plate extends Ent {
 // 레버: 당기면 방의 레버 퍼즐에 알림
 export class Lever extends Ent {
   constructor(x, y, idx) { super(x, y); this.idx = idx; this.solid = true; this.hw = 5; this.hh = 7; this.down = false; }
-  interact(G) { if (this.down) return true; this.down = true; sfx('switch'); G.pullLever(this); return true; }
+  interact(G) { if (this.down || G.leverBusy) return true; this.down = true; sfx('switch'); G.pullLever(this); return true; }
   draw(ctx) { D(ctx, this.down ? LEVER.down : LEVER.up, this.x, this.y); }
 }
 
