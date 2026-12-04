@@ -1,0 +1,131 @@
+// 배경음 데이터 (전부 이 게임을 위해 새로 쓴 곡)
+// 토큰: "음이름옥타브/길이" 길이 단위는 16분음표. "."은 쉼표.
+// 채널 type: p(사각파, duty 지정), w(파형 채널 = 베이스), n(잡음: k 킥, s 스네어, h 하이햇)
+
+// 화음 → 아르페지오 (한 마디 = 16칸)
+function arp(chords, pattern = [0, 1, 2, 1], len = 2) {
+  const out = [];
+  for (const c of chords) {
+    let s = 0, i = 0;
+    while (s < 16) { out.push(`${c[pattern[i % pattern.length]]}/${len}`); s += len; i++; }
+  }
+  return out.join(' ');
+}
+// 베이스: 마디마다 [근음, 5음]
+function bass(roots, mode = 'quarter') {
+  const out = [];
+  for (const [r, f] of roots) {
+    if (mode === 'half') out.push(`${r}/8 ${f}/8`);
+    else if (mode === 'quarter') out.push(`${r}/4 ${f}/4 ${r}/4 ${f}/4`);
+    else if (mode === 'eighth') out.push(`${r}/2 ${r}/2 ${f}/2 ${r}/2 ${r}/2 ${r}/2 ${f}/2 ${r}/2`);
+    else if (mode === 'drone') out.push(`${r}/2 ${f}/2 ${r}/2 ${f}/2 ${r}/2 ${f}/2 ${r}/2 ${f}/2`);
+  }
+  return out.join(' ');
+}
+function drums(bars, pat) {
+  // pat: 16글자, k/s/h/.
+  const out = [];
+  for (let b = 0; b < bars; b++) for (const ch of pat) out.push(ch === '.' ? './1' : `${ch}/1`);
+  return out.join(' ');
+}
+
+const C = ['C4', 'E4', 'G4'], Em = ['B3', 'E4', 'G4'], Am = ['A3', 'C4', 'E4'], G = ['B3', 'D4', 'G4'],
+  F = ['A3', 'C4', 'F4'], Dm = ['A3', 'D4', 'F4'], E = ['G#3', 'B3', 'E4'], Bb = ['Bb3', 'D4', 'F4'],
+  Gm = ['Bb3', 'D4', 'G4'], A = ['A3', 'C#4', 'E4'], Bm = ['B3', 'D4', 'F#4'], B7 = ['B3', 'D#4', 'F#4'], D = ['A3', 'D4', 'F#4'];
+
+export const SONGS = {
+  // 선생의 작업실 / 바다 — 잔잔하게
+  workshop: {
+    bpm: 84, loop: true,
+    ch: [
+      { type: 'p', duty: 0.25, vol: 0.9, notes: `
+        E5/4 D5/2 C5/2 D5/4 E5/4  G5/6 E5/2 D5/8
+        C5/4 D5/2 E5/2 A4/4 C5/4  D5/12 ./4
+        E5/4 G5/2 A5/2 G5/4 E5/4  D5/6 C5/2 A4/8
+        C5/4 D5/2 E5/2 D5/4 C5/2 D5/2  C5/12 ./4` },
+      { type: 'p', duty: 0.125, vol: 0.35, decay: 0.08, sustain: 0.3, notes: arp([C, Em, Am, G, C, F, F, C], [0, 1, 2, 1]) },
+      { type: 'w', vol: 0.9, notes: bass([['C3', 'G3'], ['E3', 'B3'], ['A2', 'E3'], ['G2', 'D3'], ['C3', 'G3'], ['F2', 'C3'], ['F2', 'G2'], ['C3', 'G3']], 'half') },
+    ],
+  },
+  // 먹골 마을 — 오음계로 따뜻하게
+  village: {
+    bpm: 108, loop: true,
+    ch: [
+      { type: 'p', duty: 0.5, vol: 0.75, notes: `
+        G4/2 A4/2 C5/4 A4/2 G4/2 E4/4   D4/2 E4/2 G4/2 A4/2 G4/8
+        G4/2 A4/2 C5/4 D5/2 C5/2 A4/4   G4/2 E4/2 D4/4 C4/8
+        E5/4 D5/2 C5/2 D5/4 E5/4        G5/4 E5/2 D5/2 C5/8
+        A4/2 C5/2 D5/4 C5/2 A4/2 G4/4   A4/2 G4/2 E4/4 G4/8` },
+      { type: 'p', duty: 0.125, vol: 0.3, decay: 0.06, sustain: 0.25, notes: arp([C, G, F, C, Am, C, F, G], [0, 2, 1, 2]) },
+      { type: 'w', vol: 0.9, notes: bass([['C3', 'G3'], ['G2', 'D3'], ['F2', 'C3'], ['C3', 'G3'], ['A2', 'E3'], ['C3', 'G3'], ['F2', 'C3'], ['G2', 'D3']], 'quarter') },
+      { type: 'n', vol: 0.8, notes: drums(8, '..h...h...h...h.') },
+    ],
+  },
+  // 속삭이는 숲 — 앞으로 나아가는 느낌
+  forest: {
+    bpm: 120, loop: true,
+    ch: [
+      { type: 'p', duty: 0.5, vol: 0.75, notes: `
+        A4/6 E4/2 A4/4 B4/4   C5/6 B4/2 A4/4 G4/4
+        F4/6 G4/2 A4/4 C5/4   B4/12 ./4
+        A4/6 E5/2 D5/4 C5/4   B4/6 C5/2 D5/4 E5/4
+        F5/4 E5/4 D5/4 B4/4   A4/12 ./4` },
+      { type: 'p', duty: 0.25, vol: 0.28, decay: 0.05, sustain: 0.2, notes: arp([Am, G, F, E, Am, G, F, Am], [0, 1, 2, 1], 2) },
+      { type: 'w', vol: 0.9, notes: bass([['A2', 'E3'], ['G2', 'D3'], ['F2', 'C3'], ['E2', 'B2'], ['A2', 'E3'], ['G2', 'D3'], ['F2', 'C3'], ['A2', 'E3']], 'eighth') },
+      { type: 'n', vol: 0.9, notes: drums(8, 'k...h...s...h.h.') },
+    ],
+  },
+  // 옛 측량탑 — 수수께끼
+  dungeon: {
+    bpm: 92, loop: true,
+    ch: [
+      { type: 'p', duty: 0.25, vol: 0.7, notes: `
+        ./8 A4/4 F4/4   E4/8 D4/8
+        ./8 Bb4/4 A4/4  G4/12 ./4
+        ./4 D5/4 C5/4 A4/4   Bb4/8 G4/8
+        A4/4 G4/4 F4/4 E4/4  D4/16` },
+      { type: 'p', duty: 0.125, vol: 0.3, decay: 0.04, sustain: 0.2, notes: arp([Dm, Dm, Bb, ['C4', 'E4', 'G4'], Dm, Gm, A, Dm], [0, 1, 2, 1], 1) },
+      { type: 'w', vol: 0.85, notes: bass([['D3', 'A3'], ['D3', 'A3'], ['Bb2', 'F3'], ['C3', 'G3'], ['D3', 'A3'], ['G2', 'D3'], ['A2', 'E3'], ['D3', 'A3']], 'drone') },
+    ],
+  },
+  // 보스
+  boss: {
+    bpm: 150, loop: true,
+    ch: [
+      { type: 'p', duty: 0.5, vol: 0.75, notes: `
+        E5/2 E5/2 D5/2 E5/2 G5/4 E5/4   D5/2 D5/2 C5/2 D5/2 B4/8
+        E5/2 E5/2 D5/2 E5/2 A5/4 G5/4   F#5/4 D#5/4 B4/8
+        C5/4 E5/4 A5/4 G5/4             F#5/4 D5/4 B4/8
+        C5/2 D5/2 E5/2 F#5/2 G5/2 F#5/2 E5/2 D#5/2   E5/12 ./4` },
+      { type: 'p', duty: 0.125, vol: 0.3, decay: 0.03, sustain: 0.2, notes: arp([Em, D, Em, B7, Am, Bm, ['C4', 'E4', 'G4'], Em], [0, 1, 2, 1], 1) },
+      { type: 'w', vol: 0.95, notes: bass([['E2', 'B2'], ['D2', 'A2'], ['E2', 'B2'], ['B1', 'F#2'], ['A2', 'E3'], ['B2', 'F#3'], ['C3', 'G3'], ['E2', 'B2']], 'eighth') },
+      { type: 'n', vol: 1, notes: drums(8, 'k.h.s.h.k.k.s.h.') },
+    ],
+  },
+  // 등장 전 긴장 (보스 방 앞, 컷신)
+  tension: {
+    bpm: 70, loop: true,
+    ch: [
+      { type: 'p', duty: 0.125, vol: 0.4, decay: 0.3, sustain: 0.4, notes: 'E4/8 F4/8 E4/8 D#4/8' },
+      { type: 'w', vol: 0.8, notes: 'E2/16 E2/16' },
+    ],
+  },
+};
+
+export const JINGLES = {
+  item: { bpm: 140, ch: [
+    { type: 'p', duty: 0.5, notes: 'G4/2 C5/2 E5/2 G5/2 ./2 E5/2 G5/8' },
+    { type: 'w', notes: 'C3/4 E3/4 G3/4 C4/8' } ] },
+  small: { bpm: 160, ch: [
+    { type: 'p', duty: 0.5, notes: 'C5/2 E5/2 G5/2 C6/6' } ] },
+  secret: { bpm: 170, ch: [
+    { type: 'p', duty: 0.25, notes: 'C5/1 E5/1 G5/1 C6/1 G5/1 C6/1 E6/6' } ] },
+  victory: { bpm: 130, ch: [
+    { type: 'p', duty: 0.5, notes: 'C5/2 C5/2 C5/2 G5/6 E5/2 F5/2 G5/2 C6/8' },
+    { type: 'w', notes: 'C3/6 G3/6 F3/4 G3/4 C3/8' } ] },
+  ink: { bpm: 180, ch: [
+    { type: 'p', duty: 0.25, notes: 'E5/1 G5/1 B5/1 E6/3 D6/1 B5/4' } ] },
+  gameover: { bpm: 80, ch: [
+    { type: 'p', duty: 0.5, notes: 'G4/4 F4/4 E4/4 D4/4 C4/12' },
+    { type: 'w', notes: 'C3/16 C2/12' } ] },
+};

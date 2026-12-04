@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0f380f">
+<title>빈칸섬 (BLANK ISLE)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <div id="shell">
+    <canvas id="top" width="256" height="192"></canvas>
+    <div class="hinge"></div>
+    <canvas id="bot" width="256" height="192"></canvas>
+  </div>
+  <div id="pad">
+    <div id="dpad"><span class="u"></span><span class="d"></span><span class="l"></span><span class="r"></span></div>
+    <div id="btns">
+      <button data-btn="b" class="b2">X</button>
+      <button data-btn="c" class="b3">C</button>
+      <button data-btn="a" class="b1">칼</button>
+      <button data-btn="start" class="b4">메뉴</button>
+    </div>
+  </div>
+  <p id="keys">이동 방향키·WASD · 칼/확인 Z·Space · 도구 X·C · 메뉴 Enter · 위 화면에 마우스로 메모</p>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

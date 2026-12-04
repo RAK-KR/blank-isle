@@ -1,0 +1,39 @@
+// 타일 글자 → 성질. mini는 위 화면 지도에 찍히는 명암.
+// solid: 막힘, pit: 떨어짐, water: 물(막힘, 줄로 건널 수 있음), hook: 측량 줄이 걸림, cut: 칼로 베어짐
+export const T = {
+  '.': { draw: 'grass', mini: 3 },
+  ',': { draw: 'flower', mini: 3 },
+  '=': { draw: 'path', mini: 2 },
+  's': { draw: 'sand', mini: 3 },
+  'd': { draw: 'wood', mini: 2 },
+  'w': { draw: 'water', mini: 1, solid: true, water: true },
+  '#': { draw: 'cliff', mini: 0, solid: true },
+  'T': { draw: 'smalltree', mini: 1, solid: true },
+  '[': { draw: 'bigtree', mini: 1, solid: true }, ']': { draw: 'none', mini: 1, solid: true },
+  '{': { draw: 'none', mini: 1, solid: true }, '}': { draw: 'none', mini: 1, solid: true },
+  'b': { draw: 'bush', mini: 2, solid: true, cut: true },
+  'r': { draw: 'rock', mini: 1, solid: true },
+  'p': { draw: 'post', mini: 0, solid: true, hook: true },
+  'h': { draw: 'grass', mini: 0, solid: true },     // 건물 밑
+  'D': { draw: 'grass', mini: 0, door: true },      // 건물 문 (들어가면 이동)
+  // 던전
+  '_': { draw: 'floor', mini: 3 },
+  ':': { draw: 'crack', mini: 3 },
+  'W': { draw: 'wall', mini: 0, solid: true },
+  'X': { draw: 'statue', mini: 1, solid: true },
+  't': { draw: 'torch', mini: 1, solid: true },
+  'P': { draw: 'pit', mini: 0, pit: true },
+  'U': { draw: 'stairsUp', mini: 2, stairs: 'up' },
+  'V': { draw: 'stairsDown', mini: 2, stairs: 'down' },
+  's_': { draw: 'floor', mini: 3 },
+  // 실내
+  'H': { draw: 'wood', mini: 2 },
+  'I': { draw: 'innerWall', mini: 0, solid: true },
+  'R': { draw: 'rug', mini: 2 },
+  'k': { draw: 'table', mini: 1, solid: true },
+  'K': { draw: 'shelf', mini: 0, solid: true },
+  'E': { draw: 'exit', mini: 2, exit: true },
+  // 프롤로그 바다
+  'S': { draw: 'sea', mini: 1, solid: true },
+};
+export const tileInfo = ch => T[ch] || T['.'];

@@ -1,0 +1,39 @@
+@font-face { font-family: 'Galmuri11'; src: url('../fonts/Galmuri11.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Galmuri9'; src: url('../fonts/Galmuri9.woff2') format('woff2'); font-display: block; }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #1d2b1d; color: #9bbc0f; font-family: 'Galmuri11', system-ui, sans-serif; overflow: hidden; }
+body { touch-action: none; user-select: none; -webkit-user-select: none; }
+#app { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px 0; }
+
+#shell {
+  background: #c9c5cf; border-radius: 26px; padding: 12px; display: flex; flex-direction: column; align-items: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 -4px 0 rgba(0,0,0,.12), inset 0 3px 0 rgba(255,255,255,.35);
+}
+canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; border: 4px solid #4a4a52; border-radius: 4px; background: #0f380f; }
+#top { cursor: crosshair; touch-action: none; }
+.hinge { width: 70%; height: 12px; margin: 7px 0; border-radius: 6px; background: linear-gradient(#b3afbb, #9f9aa9); }
+
+#keys { margin: 0; font-size: 12px; color: #8bac0f; opacity: .8; text-align: center; padding: 0 12px; }
+body.touch #keys { display: none; }
+
+#pad { display: none; width: min(100%, 420px); padding: 0 18px; justify-content: space-between; align-items: center; }
+body.touch #pad { display: flex; }
+#dpad { position: relative; width: 132px; height: 132px; border-radius: 50%; background: #2a3a2a; touch-action: none; }
+#dpad span { position: absolute; background: #4a5a4a; border-radius: 6px; }
+#dpad .u, #dpad .d { left: 46px; width: 40px; height: 46px; }
+#dpad .u { top: 6px; } #dpad .d { bottom: 6px; }
+#dpad .l, #dpad .r { top: 46px; width: 46px; height: 40px; }
+#dpad .l { left: 6px; } #dpad .r { right: 6px; }
+#dpad[data-dir~="up"] .u, #dpad[data-dir~="down"] .d, #dpad[data-dir~="left"] .l, #dpad[data-dir~="right"] .r { background: #8bac0f; }
+
+#btns { position: relative; width: 170px; height: 140px; }
+#btns button {
+  position: absolute; border: none; border-radius: 50%; font-family: inherit; color: #0f380f; background: #8bac0f;
+  font-size: 15px; box-shadow: 0 4px 0 #306230; touch-action: none;
+}
+#btns button.on { transform: translateY(3px); box-shadow: 0 1px 0 #306230; background: #9bbc0f; }
+#btns .b1 { width: 70px; height: 70px; right: 0; top: 30px; font-size: 18px; }
+#btns .b2 { width: 54px; height: 54px; right: 80px; top: 62px; }
+#btns .b3 { width: 54px; height: 54px; right: 72px; top: 0; }
+#btns .b4 { width: 56px; height: 28px; border-radius: 14px; right: 6px; bottom: 0; font-size: 12px; }
