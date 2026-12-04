@@ -12,20 +12,21 @@ import { Ink } from './actors/ink.js';
 import { ENEMY_KINDS } from './actors/enemies.js';
 import { Boar } from './actors/boss_boar.js';
 import { Queen } from './actors/boss_queen.js';
+import { Giant } from './actors/boss_giant.js';
 import { drawDark } from './world/light.js';
 import { BAYER } from './world/bayer.js';
 import { LAMP_R } from './items/lamp.js';
-import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, DoorVine, InkSwitch, Gate } from './actors/objects.js';
+import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, DoorVine, InkSwitch, Gate, WoodBlock, Plate, Lever, MiraSign } from './actors/objects.js';
 import { overlap } from './actors/entity.js';
 import { Dialog } from './story/dialog.js';
 import { EVENTS, TALK, ITEM_INFO } from './story/events.js';
-import { drawTop, memoData, loadMemos, toast as topToast, resetViewFloor, clearAllMemos, memoSnapshot } from './map/topscreen.js';
+import { drawTop, memoData, loadMemos, toast as topToast, resetViewFloor, clearAllMemos, memoSnapshot, addInkMark } from './map/topscreen.js';
 import { ITEM, HERO } from './gfx/sprites.js';
 
 const OY = 16; // 방이 그려지는 아래 화면 y 시작 (위 16px = 상태 표시줄)
 
 function newInv() {
-  return { hp: 6, maxHp: 6, ink: 0, sword: false, rope: false, slots: { b: null, c: null }, keys: {}, bigkeys: {}, maps: {}, pieces: 0, westMap: false, potion: 0, vine: 0, lamp: false, inkcmd: false, scale: 0 };
+  return { hp: 6, maxHp: 6, ink: 0, sword: false, rope: false, slots: { b: null, c: null }, keys: {}, bigkeys: {}, maps: {}, pieces: 0, westMap: false, potion: 0, vine: 0, lamp: false, inkcmd: false, scale: 0, eraser: false, wood: 0 };
 }
 
 export class Game {
@@ -80,6 +81,7 @@ export class Game {
     this.player.x = x; this.player.y = y;
     this.player.rope = null; this.player.ropeLock = false; this.player.pulled = false;
     this.entry = { room: id, x, y };
+    this.topPage = null;
     this.flags['visit_' + id] = true;
     if (this.room.area === 'in' || this.room.area === 'pro') { /* 실내는 바깥 화면을 지도에 표시 */ }
     resetViewFloor();
@@ -108,12 +110,16 @@ export class Game {
         case 'flag': this.ents.push(Object.assign(new Decor(o.x, o.y, 'flag'), { layer: -1 })); break;
         case 'door': this.doors.push(o); break;
         case 'chest': { const c = new Chest(x, y, o.id, o.item); c.init(this); this.ents.push(c); break; }
-        case 'hiddenchest': { const c = new Chest(x, y, o.id, o.item, { hidden: true }); c.noClear = true; c.blind = !!o.blind; c.init(this); this.ents.push(c); break; }
+        case 'hiddenchest': { const c = new Chest(x, y, o.id, o.item, { hidden: true }); c.noClear = true; c.blind = !!o.blind; c.sw = o.sw; c.init(this); this.ents.push(c); break; }
         case 'keypick': if (!this.flags['got_' + o.id]) this.ents.push(new Pickup(x, y, 'key', { id: o.id })); break;
         case 'inkswitch': { const sw = new InkSwitch(x, y, o.id, o.on); sw.init(this); this.ents.push(sw); break; }
         case 'gate': { const g = new Gate(o.x, o.y, o.flag); g.init(this); if (!g.dead) this.ents.push(g); break; }
         case 'archive': this.ents.push(Object.assign(new Decor(o.x, o.y, 'archive'), { layer: -1 })); break;
         case 'lampwrite': this.ents.push(new Sign(x, y, o.text, 'lampwrite', o.dim)); break;
+        case 'plate': this.ents.push(new Plate(x, y, o.idx, o.printed)); break;
+        case 'lever': { const lv = new Lever(x, y, o.idx); if (d.leverPuzzle && this.flags[d.leverPuzzle.flag] && lv.idx === d.leverPuzzle.answer) lv.down = true; this.ents.push(lv); break; }
+        case 'mirasign': this.ents.push(new MiraSign(x, y)); break;
+        case 'presshouse': this.ents.push(Object.assign(new Decor(o.x, o.y, 'presshouse'), { layer: -1 })); break;
         case 'clearchest': { const c = new Chest(x, y, o.id, o.item, { hidden: true }); c.init(this); this.ents.push(c); break; }
         case 'trapchest': { const c = new Chest(x, y, o.id, null, { trap: true }); c.init(this); if (!c.opened) this.ents.push(c); break; }
         case 'piece': if (!this.flags['got_' + o.id]) this.ents.push(new Pickup(x, y, 'piece', { id: o.id })); break;
@@ -132,10 +138,11 @@ export class Game {
       const [x, y] = at(m.tx, m.ty);
       if (m.ch === 'o') this.ents.push(new Pot(x, y));
       if (m.ch === 'B') this.ents.push(new Block(x, y + 1));
+      if (m.ch === 'Z' && !Object.keys(this.flags).some(k => k.startsWith(`fill_${this.room.id}_`))) this.ents.push(new WoodBlock(x, y + 1));
     }
     this.boss = null;
     if (d.boss && !this.flags['boss_' + r.area]) {
-      this.boss = d.boss === 'boar' ? new Boar(128, 96) : new Queen(128, 70);
+      this.boss = d.boss === 'boar' ? new Boar(128, 96) : d.boss === 'queen' ? new Queen(128, 70) : new Giant(128, 80);
       this.ents.push(this.boss);
     }
     if (d.rewards && this.flags['boss_' + r.area]) this.spawnRewards(false, true);
@@ -174,6 +181,8 @@ export class Game {
       : r.id === 'd2:1:0,2' && !f.d2_dark_seen ? 'd2_dark'
       : r.id === 'd2:1:1,0' && !this.inv.lamp && !f.d2_bridge_seen ? 'd2_bridge_dark'
       : r.area === 'ow' && f.boss_d2 && !f.act1_done && !f.act1_rub && this.inv.westMap ? 'act1_rub'
+      : f.act1_done && !f.rain_seen && ['ow:3,6', 'ow:4,6', 'ow:4,7', 'ow:3,7'].includes(r.id) ? 'rain_start'
+      : r.area === 'd3' && !f.d3_first ? 'd3_first'
       : null;
     if (ev) this.event(ev);
   }
@@ -243,7 +252,7 @@ export class Game {
     if (this.busy || p.fall > 0 || p.pulled) return;
     const tx = Math.floor(p.x / 16), ty = Math.floor((p.y - 3) / 16);
     const ch = this.room.tile(tx, ty);
-    if (ch === 'D') {
+    if (this.room.info(tx, ty) && this.room.info(tx, ty).door) {
       const d = this.doors.find(o => o.tx === tx && o.ty === ty);
       if (d) {
         if (d.event && !this.flags['ev_' + d.event]) { this.flags['ev_' + d.event] = true; this.event(d.event, d); return; }
@@ -413,6 +422,7 @@ export class Game {
       this.timers.push({ t: 0.9, f: () => this.say(null, '어딘가에서 물이 빠지는 소리가 난다.\n쿠르르르…') });
     }
     if (sw.on === 'gate') { this.timers.push({ t: 0.3, f: () => sfx('door') }); }
+    if (sw.on === 'reveal') { for (const c of this.ents) if (c instanceof Chest && c.sw === sw.id && c.hidden) this.timers.push({ t: 0.6, f: () => c.reveal(this) }); }
   }
   lightTorch(tx, ty) {
     const r = this.room, tp = r.def.torchPuzzle;
@@ -440,6 +450,60 @@ export class Game {
     sfx('burn'); this.debris(tx * 16 + 8, ty * 16 + 8, [3, 2], 8);
     spawnFx('poof', tx * 16 + 8, ty * 16 + OY + 4, { light: 0.6, life: 0.6 });
   }
+  // ---------- 지우개 · 레버 ----------
+  eraseWall(tx, ty, inf) {
+    const r = this.room, f = this.flags, p = this.player;
+    if (inf.support) {
+      // 들보를 받친 기둥: 처음엔 잉크가 막아섬
+      if (!f.ink_beam_block && this.ink && !this.ink.hidden) {
+        f.ink_beam_block = true;
+        this.run(async S => {
+          const ink = this.ink; ink.scripted = true;
+          await S.walk(ink, tx * 16 + 8, ty * 16 + 30, 120);
+          ink.setEmote('…', 2.2); sfx('ink_squeak');
+          await S.say(null, '잉크가 기둥 앞을 막아섰다.\n…이 기둥 위에 굵은 들보가 얹혀 있다.');
+          await S.walk(ink, p.x - 12, p.y - 2, 100); ink.scripted = false;
+        });
+        return;
+      }
+      // 그래도 지우면 들보가 내려앉음 (다치고, 기둥 자리는 도로 막힘)
+      sfx('collapse'); this.shake(0.6, 3); this.debris(tx * 16 + 8, ty * 16 + 2, [1, 2], 14);
+      p.hurt(this, 2, tx * 16 + 8, ty * 16 + 8);
+      this.toast('들보가 내려앉았다! 길은 그대로 막혔다.');
+      return;
+    }
+    r.setTile(tx, ty, r.dungeon || r.area === 'in' ? '_' : '.');
+    f[`erase_${r.id}_${tx}_${ty}`] = true;
+    sfx('erase'); this.debris(tx * 16 + 8, ty * 16 + 8, [0, 1], 10);
+    if (!f.erase_said) { f.erase_said = true; this.toast('먹 벽이 깨끗이 지워졌다.'); }
+  }
+  pullLever(lv) {
+    const lp = this.room.def.leverPuzzle;
+    if (!lp) return;
+    if (this.flags[lp.flag]) { if (lv.idx !== lp.answer) this.timers.push({ t: 0.4, f: () => { lv.down = false; } }); return; }
+    if (lv.idx === lp.answer) {
+      this.flags[lp.flag] = true; sfx('unlock');
+      const c = this.ents.find(e => e instanceof Chest && e.hidden && e.blind);
+      this.timers.push({ t: 0.5, f: () => { if (c) c.reveal(this); } });
+      for (const o of this.ents) if (o instanceof Lever && o !== lv) o.locked = true;
+      return;
+    }
+    // 틀림: 레버가 되돌아가고 먹 슬라임이 쏟아짐
+    this.timers.push({ t: 0.5, f: () => {
+      for (const o of this.ents) if (o instanceof Lever) o.down = false;
+      sfx('error'); this.shake(0.3, 1);
+      for (const [x, y] of [[40, 120], [216, 120]]) { const sl = new ENEMY_KINDS.slime(x, y); this.ents.push(sl); this.poof(x, y - 4); }
+      this.toast('덜컹! 먹 슬라임이 쏟아졌다.');
+      this.leverMiss = (this.leverMiss || 0) + 1;
+      if (this.leverMiss === 1 && !this.flags.ink_plate_hint && this.ink && !this.ink.hidden) {
+        this.flags.ink_plate_hint = true;
+        addInkMark({ view: this.room.area + ':' + this.room.p.floor, kind: 'plate', x: 54, y: 34, idx: 4 - 1 });
+        this.timers.push({ t: 0.8, f: () => { this.ink.setEmote('!', 1.5); sfx('scribble'); this.toast('잉크가 위 화면에 무언가를 찍었다.'); } });
+      }
+    } });
+  }
+  raining() { return !!this.flags.raining && this.room && this.room.area === 'ow'; }
+
   lights() {
     const L = [], p = this.player;
     L.push({ x: p.x, y: p.y - 6, r: this.inv.lamp ? LAMP_R : 14 });
@@ -471,6 +535,7 @@ export class Game {
       case 'vine': this.giveItem('vine'); break;
       case 'key': if (pk.id) this.flags['got_' + pk.id] = true; this.giveItem('key'); break;
       case 'scale': this.giveItem('scale'); break;
+      case 'woodchip': this.giveItem('woodchip'); break;
     }
   }
 
@@ -596,6 +661,7 @@ export class Game {
     if (this.inv.rope) items.push({ id: 'rope', name: '측량 줄', img: ITEM.rope, desc: '말뚝에 걸면 끌려간다. 작은 적은 기절.' });
     if (this.inv.inkcmd) items.push({ id: 'inkcmd', name: '잉크 보내기', img: ITEM.inkcmd, desc: '갈대·구멍 너머로 심부름. 발판 누르기.' });
     if (this.inv.lamp) items.push({ id: 'lamp', name: '등불', img: ITEM.lamp, desc: '어둠을 밝힌다. 횃불 켜기, 거미줄 태우기.' });
+    if (this.inv.eraser) items.push({ id: 'eraser', name: '지우개', img: ITEM.eraser, desc: '먹으로 그린 벽과 먹 괴물을 지운다.' });
     items.push({ id: 'sound', name: isMuted() ? '소리 켜기' : '소리 끄기' });
     items.push({ id: 'title', name: '저장하고 제목으로' });
     items.push({ id: 'close', name: '닫기' });
@@ -669,6 +735,7 @@ export class Game {
         ctx.restore();
       }
       if (this.fogLevel) drawFog(ctx, this.t, this.fogLevel, OY);
+      if (this.raining()) drawRain(ctx, this.t, OY);
     }
     this.drawHud(ctx);
     if (this.banner) this.drawBanner(ctx);
@@ -734,6 +801,7 @@ export class Game {
       if (it === 'rope') ctx.drawImage(ITEM.rope, x + 9, 1, 12, 13);
       if (it === 'lamp') ctx.drawImage(ITEM.lamp, x + 11, 2);
       if (it === 'inkcmd') ctx.drawImage(ITEM.inkcmd, x + 10, 3);
+      if (it === 'eraser') ctx.drawImage(ITEM.eraser, x + 10, 4);
     }
   }
   drawBanner(ctx) {
@@ -747,10 +815,13 @@ export class Game {
     box(ctx, 16, 24, 224, 150, 3, 0);
     text(ctx, '소지품', 28, 30, 0, FONT);
     const inv = this.inv;
-    text(ctx, `하트 조각 ${inv.pieces % 4}/4   잉크 방울 ${inv.ink}`, 28, 46, 1, FONT_S);
     const items = this.menuItems();
+    const many = items.length > 6;   // 도구가 많으면 조각·방울 줄을 제목 옆으로 올려 자리를 만듦
+    if (many) text(ctx, `조각 ${inv.pieces % 4}/4  방울 ${inv.ink}`, 228, 33, 1, FONT_S, 'right');
+    else text(ctx, `하트 조각 ${inv.pieces % 4}/4   잉크 방울 ${inv.ink}`, 28, 46, 1, FONT_S);
+    const y0 = many ? 47 : 60;
     items.forEach((it, i) => {
-      const y = 60 + i * 14;
+      const y = y0 + i * 14;
       if (i === this.menu.sel) { ctx.fillStyle = SHADES[2]; ctx.fillRect(22, y - 2, 212, 14); }
       if (it.img) ctx.drawImage(it.img, 26, y - 1, 12, 13);
       let label = it.name;
@@ -785,6 +856,15 @@ export class Game {
     });
     if (this.titleConfirm) text(ctx, '저장된 진행이 모두 지워집니다', 128, 112, 0, FONT_S, 'center');
     text(ctx, '1막', 128, 176, 1, FONT_S, 'center');
+  }
+}
+
+// 비: 비스듬한 빗줄기
+export function drawRain(ctx, t, oy) {
+  for (let i = 0; i < 90; i++) {
+    const x = ((i * 53 + t * 200) % 290) - 20, y = ((i * 97 + t * 360) % 210) - 15;
+    ctx.fillStyle = SHADES[i % 4 ? 3 : 0];
+    for (let k = 0; k < 6; k++) ctx.fillRect(Math.round(x - k), Math.round(oy + y + k * 2), 1, 2);
   }
 }
 

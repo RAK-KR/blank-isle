@@ -17,7 +17,15 @@ export const ITEM_INFO = {
     after: async S => { await S.say(null, '작은 적에게 던지면\n기절시켜 끌어올 수 있다.'); } },
   map: { big: true, img: () => ITEM.map, apply: (G, inv) => { inv.maps[G.room.area] = true; },
     text: G => G.room.area === 'd1' ? '선생님의 탑 도면을 얻었다!\n위 화면에 탑의 방들이 그려졌다.\n구석 메모: "큰 열쇠 — 2층 서쪽 방"'
-      : '기록보관소의 옛 배치도를 얻었다!\n위 화면에 방들이 그려졌다.\n물에 젖어 군데군데 번져 있다.' },
+      : G.room.area === 'd2' ? '기록보관소의 옛 배치도를 얻었다!\n위 화면에 방들이 그려졌다.\n물에 젖어 군데군데 번져 있다.'
+      : '인쇄소 작업 배치도를 얻었다!\n위 화면에 방들이 그려졌다.' },
+  eraser: { big: true, img: () => ITEM.eraser, apply: (G, inv) => { inv.eraser = true; if (!inv.slots.c) inv.slots.c = 'eraser'; else if (!inv.slots.b) inv.slots.b = 'eraser'; },
+    text: G => G.inv.slots.b === 'eraser' || G.inv.slots.c === 'eraser'
+      ? `지우개를 얻었다!\n${G.inv.slots.b === 'eraser' ? 'X' : 'C'} 버튼으로 앞을 문지르면\n먹으로 그린 벽과 먹 괴물이 지워진다.`
+      : '지우개를 얻었다!\n메뉴(Enter)에서 X나 C 칸에 끼우면\n먹으로 그린 벽과 먹 괴물을 지운다.',
+    after: async S => { await S.say(null, '지우개 귀퉁이에 선생님 글씨가 있다.\n"내가 그린 벽은 내가 지운다."'); } },
+  woodchip: { big: true, img: () => ITEM.woodchip, apply: (G, inv) => { inv.wood = (inv.wood || 0) + 1; },
+    text: '보스 전리품 "단단한 목판 조각"을 얻었다!\n지우개를 키우는 데 쓸 수 있을 것 같다.\n(대장장이는 다음 업데이트에서)' },
   key: { big: false, apply: (G, inv) => { const a = G.room.area; inv.keys[a] = (inv.keys[a] || 0) + 1; }, text: '작은 열쇠를 얻었다.' },
   bigkey: { big: true, img: () => ITEM.bigkey, apply: (G, inv) => { inv.bigkeys[G.room.area] = true; }, text: G => G.room.area === 'd1' ? '큰 열쇠를 얻었다!\n…도면에 없던 방에 있었다.' : '큰 열쇠를 얻었다!' },
   lamp: { big: true, img: () => ITEM.lamp, apply: (G, inv) => { inv.lamp = true; if (!inv.slots.c) inv.slots.c = 'lamp'; else if (!inv.slots.b) inv.slots.b = 'lamp'; },
@@ -270,6 +278,7 @@ export const EVENTS = {
 
   async boss_intro(S, G) {
     if (G.room.area === 'd2') return EVENTS.queen_intro(S, G);
+    if (G.room.area === 'd3') return EVENTS.giant_intro(S, G);
     const b = G.boss;
     await S.wait(0.6);
     await S.say(null, '탑 꼭대기.\n덩굴에 뒤덮인 커다란 멧돼지가\n콧김을 뿜는다!');
@@ -284,6 +293,7 @@ export const EVENTS = {
 
   async boss_dead(S, G) {
     if (G.room.area === 'd2') return EVENTS.queen_dead(S, G);
+    if (G.room.area === 'd3') return EVENTS.giant_dead(S, G);
     G.flags['boss_' + G.room.area] = true;
     for (const d of Object.values(G.room.doors)) d.open = true;
     stopMusic();
@@ -370,6 +380,94 @@ export const EVENTS = {
     await S.walk(ink, p.x - 12, p.y - 2, 80);
     ink.scripted = false;
     G.giveItem('inkcmd');
+  },
+
+  // ================= 2막 전반: 비 오는 날, 붉은 절벽, 옛 인쇄소 =================
+  async rain_start(S, G) {
+    G.flags.rain_seen = true; G.flags.raining = true;
+    await S.wait(0.5);
+    S.sfx('splash');
+    await S.say(null, '후두둑— 비가 내리기 시작했다.');
+    G.ink.setEmote('sweat', 1.6);
+    await S.say(null, '잉크가 솔 머리 위로 뛰어올라\n모자 밑으로 쏙 숨어 버렸다.');
+    await S.say(null, '할멈 집에서 비를 피하자.');
+  },
+
+  async sleep(S, G, first) {
+    await S.fade(1, 0.8);
+    await S.wait(0.8);
+    G.inv.hp = G.inv.maxHp;
+    const nightCopy = first;
+    if (first) {
+      G.flags.raining = false; G.flags.rain_done = true; G.flags.slept = true;
+      G.flags.mira_copy_memo = memoSnapshot();   // 밤사이 누군가 지도를 베낌
+      G.topPage = 'chart';
+    }
+    await S.fade(-1, 0.8);
+    S.banner('다음 날 아침', 2);
+    await S.wait(1.4);
+    if (nightCopy) {
+      await S.say(null, '비는 그쳤다.');
+      await S.say(null, '…위 화면 지도책이 바다 지도 쪽으로\n펼쳐져 있다.\n어젯밤엔 섬 지도를 펴 두고 잤는데.');
+      G.ink.setEmote('!', 2.2);
+      await S.say(null, '잉크가 문 쪽을 가만히 노려보고 있다.');
+      await S.say('할멈', '잘 잤느냐.\n붉은 절벽 위에 옛 인쇄소가 있다.\n그레이가 자주 드나들던 곳이지.');
+    } else await S.say(null, '푹 자고 나니 몸이 가뿐하다.');
+  },
+
+  async cave_enter(S, G, door) {
+    await S.say(null, '절벽 속으로 굴이 이어진다.\n안은 칠흑같이 깜깜하다.');
+    G.warpTo(door.to, door.ax, door.ay);
+  },
+
+  async press_enter(S, G, door) {
+    await S.say(null, '굴뚝이 달린 낡은 목조 건물.\n문틈에서 먹 냄새가 진하게 풍긴다.');
+    G.warpTo(door.to, door.ax, door.ay);
+  },
+
+  async d3_first(S, G) {
+    G.flags.d3_first = true;
+    await S.wait(0.4);
+    await S.say(null, '종이와 목판이 산더미처럼 쌓여 있다.\n벽마다 새까만 먹 자국이 번져 있다.');
+    G.ink.setEmote('…', 1.6);
+    await S.say(null, '잉크가 먹 자국을 유심히 보고 있다.');
+  },
+
+  async giant_intro(S, G) {
+    const b = G.boss;
+    await S.wait(0.6);
+    await S.say(null, '조판실 한가운데\n사람 몸집만 한 목판이 우뚝 서 있다.');
+    S.sfx('slam'); G.shake(0.6, 2);
+    await S.say(null, '목판이 쿵— 하고 걸어 나왔다!\n가슴에 새긴 무늬가 번들거린다.');
+    S.banner('목판 거인', 2);
+    S.music('boss');
+    G.bossBar = { ent: b };
+    await S.wait(1.2);
+    b.start();
+  },
+
+  async giant_dead(S, G) {
+    G.flags.boss_d3 = true;
+    for (const d of Object.values(G.room.doors)) d.open = true;
+    stopMusic();
+    S.jingle('victory');
+    G.bossBar = null;
+    G.spawnRewards(true, false);
+    await S.wait(2.4);
+    await S.say(null, '목판 거인이 조각조각 흩어졌다.\n부서진 판 뒷면에 무언가 새겨져 있다.');
+    await S.say('목판 글씨', '"측량국 전진 캠프 — 북쪽 바닷가.\n사본은 감찰관 천막에."');
+    await S.say(null, '…선생님이 찍어 두려던 판일까.');
+    const ink = G.ink, p = G.player;
+    ink.scripted = true; ink.setEmote('!', 1.5); S.sfx('ink_squeak');
+    await S.walk(ink, ink.x, ink.y - 30, 100);
+    ink.hidden = true; S.sfx('scribble');
+    addInkMark({ view: 'ow', kind: 'circle', x: 112, y: 10, rx: 40, ry: 9, seed: 3 });
+    await S.wait(1.4);
+    ink.hidden = false; ink.x = p.x; ink.y = p.y - 30;
+    await S.walk(ink, p.x - 12, p.y - 2, 90); ink.scripted = false;
+    await S.say(null, '잉크가 위 화면 북쪽 바닷가에\n동그라미를 쳤다.');
+    G.save();
+    await S.say(null, '2막 전반은 여기까지입니다.\n측량국 캠프 잠입은\n다음 업데이트에서 이어집니다.');
   },
 
   async archive_enter(S, G, door) {
@@ -483,6 +581,18 @@ export const TALK = {
       await S.say('할멈', '그레이? 1년 전에 왔던 측량사 말이냐.\n서쪽 숲의 옛 측량탑에 오래 머물렀지.\n그러다 어느 날 감쪽같이 사라졌어.');
       await S.say('할멈', '하나만 일러두마.\n여기선 장소에 이름을 붙이지 않는다.\n이름이 생기면, 지도에 실리니까.');
       await S.say('할멈', '숲은 마을 서쪽이다.\n버섯돌이들이 많으니 조심하거라.');
+      return;
+    }
+    if (f.raining) {
+      const c = await S.ask('할멈', '비가 그칠 때까지 자고 가거라.', ['잔다', '괜찮아요']);
+      if (c === 0) await EVENTS.sleep(S, G, true);
+      return;
+    }
+    if (f.slept) {
+      if (f.boss_d3) await S.say('할멈', '북쪽 바닷가에 측량국 천막이 늘었더구나.\n…조심하거라.');
+      else await S.say('할멈', '붉은 절벽은 측량탑에서 더 서쪽이다.\n절벽 굴은 깜깜하니 등불을 챙기거라.');
+      const c = await S.ask('할멈', '피곤하면 자고 가도 된다.', ['잔다', '괜찮아요']);
+      if (c === 0) await EVENTS.sleep(S, G, false);
       return;
     }
     if (f.act1_done) { await S.say('할멈', '그레이가 지도를 일부러 틀리게 그렸다고?\n…그 사람, 처음부터 섬 편이었구먼.'); return; }

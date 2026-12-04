@@ -3,12 +3,13 @@ import { OVERWORLD, OW_W, OW_H } from './rooms/overworld.js';
 import { INTERIORS } from './rooms/interiors.js';
 import { D1 } from './rooms/dungeon1.js';
 import { D2 } from './rooms/dungeon2.js';
+import { D3 } from './rooms/dungeon3.js';
 import { tileInfo } from './tiles.js';
 import { TILE, BIGTREE, SMALLTREE, BUSH, ROCK, POST, cv, DOOR_LOCK, DOOR_BOSS, FLAME } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 
 export const TS = 16, COLS = 16, ROWS = 11, RW = COLS * TS, RH = ROWS * TS;
-export const DUNGEONS = { d1: D1, d2: D2 };
+export const DUNGEONS = { d1: D1, d2: D2, d3: D3 };
 
 /** 방 id → { area, key, floor, gx, gy } */
 export function parseId(id) {
@@ -67,13 +68,18 @@ export class Room {
     this.markers = [];
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const ch = g[r][c];
-      if (ch === 'o' || ch === 'B') { this.markers.push({ ch, tx: c, ty: r }); g[r][c] = this.dungeon ? '_' : '.'; }
+      if (ch === 'o' || ch === 'B' || ch === 'Z') { this.markers.push({ ch, tx: c, ty: r }); g[r][c] = this.dungeon ? '_' : '.'; }
     }
     for (const ft of d.flagTiles || []) if (flags[ft.flag]) g[ft.ty][ft.tx] = ft.ch;
     // 물 빼기: 스위치를 누른 뒤로는 물이 바닥이 됨
     if (d.drain && flags[d.drain]) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c] === 'w') g[r][c] = this.dungeon ? '_' : '.';
     // 태운 거미줄
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c] === 'Y' && flags[`web_${this.id}_${c}_${r}`]) g[r][c] = '_';
+    // 지운 먹 벽, 목판으로 메운 구덩이
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      if (g[r][c] === 'm' && flags[`erase_${this.id}_${c}_${r}`]) g[r][c] = this.dungeon ? '_' : '.';
+      if (g[r][c] === 'P' && flags[`fill_${this.id}_${c}_${r}`]) g[r][c] = 'F';
+    }
     // 다 맞춘 횃불
     if (d.torchPuzzle && flags[d.torchPuzzle.flag]) for (const [c, r] of d.torchPuzzle.torches) g[r][c] = 't';
     if (d.trapPit && flags[d.trapChest || 'd1_trap']) {
@@ -223,6 +229,12 @@ export class Room {
         case 'exit': x.drawImage(TILE.wood[0], X, Y); P(1, X, Y + 8, 16, 8); P(0, X, Y + 12, 16, 4); break;
         case 'water': P(1, X, Y, 16, 16); break;
         case 'reeds': x.drawImage(TILE.reeds, X, Y); break;
+        case 'cave': x.drawImage(TILE.cliff[col % 2], X, Y); x.drawImage(TILE.cave, X, Y); break;
+        case 'rockcrack': x.drawImage(TILE.rockcrack, X, Y); break;
+        case 'inkwall': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.inkwall, X, Y); break;
+        case 'inkbeam': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.inkbeam, X, Y); break;
+        case 'paper': x.drawImage(TILE.paper, X, Y); break;
+        case 'filled': x.drawImage(TILE.floor[0], X, Y); P(1, X, Y, 16, 16); P(2, X + 1, Y + 1, 14, 14); for (let j = 3; j < 15; j += 3) P(1, X + 2, Y + j, 12, 1); P(0, X + 5, Y + 5, 2, 5); P(0, X + 5, Y + 5, 5, 2); break;
         case 'hole': x.drawImage(TILE.hole, X, Y); break;
         case 'web': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.web, X, Y); break;
         case 'torchOff': x.drawImage(TILE.floor[0], X, Y); P(0, X + 5, Y + 6, 6, 10); P(1, X + 6, Y + 7, 4, 8); P(0, X + 3, Y + 4, 10, 3); P(1, X + 4, Y + 5, 8, 1); P(0, X + 6, Y + 2, 4, 2); break;

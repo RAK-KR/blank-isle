@@ -39,6 +39,13 @@ export const T = {
   'Y': { draw: 'web', mini: 2, solid: true, burn: true },
   'u': { draw: 'torchOff', mini: 1, solid: true, unlit: true },
   'i': { draw: 'pit', mini: 0, pit: true, bridge: true },
+  // 붉은 절벽·옛 인쇄소 (erase: 지우개로 지움, support: 들보를 받친 기둥이라 지우면 무너짐)
+  'Q': { draw: 'cave', mini: 0, door: true },
+  'c': { draw: 'rockcrack', mini: 1, solid: true, inkPass: true },
+  'm': { draw: 'inkwall', mini: 0, solid: true, erase: true },
+  'n': { draw: 'inkbeam', mini: 0, solid: true, erase: true, support: true },
+  'A': { draw: 'paper', mini: 2, solid: true },
+  'F': { draw: 'filled', mini: 2 },   // 목판으로 메운 구덩이
   // 프롤로그 바다
   'S': { draw: 'sea', mini: 1, solid: true },
 };

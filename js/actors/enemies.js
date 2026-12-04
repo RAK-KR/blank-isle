@@ -1,6 +1,6 @@
 // 필드·던전 적
 import { Ent, moveBox, DIRS } from './entity.js';
-import { MUSH, BIGMUSH, ROCKY, BEETLE, BAT, STAR, FROG, SPIDER, PAGE } from '../gfx/sprites.js';
+import { MUSH, BIGMUSH, ROCKY, BEETLE, BAT, STAR, FROG, SPIDER, PAGE, CRAB, SLIME, BIGSLIME } from '../gfx/sprites.js';
 import { sfx } from '../core/audio.js';
 
 const D = (ctx, img, x, y) => ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1));
@@ -225,4 +225,58 @@ export class PageMoth extends Enemy {
   sprite() { return PAGE[Math.floor(this.t * 10) % 2]; }
 }
 
-export const ENEMY_KINDS = { mush: Mush, bigmush: BigMush, rocky: Rocky, beetle: Beetle, bat: Bat, frog: Frog, spider: Spider };
+// ---------- 바위 게: 옆으로만 걷고, 옆에서 치면 등딱지에 막힘. 위아래에서 쳐야 함 ----------
+export class Crab extends Enemy {
+  constructor(x, y) { super(x, y); this.hp = 3; this.hw = 7; this.hh = 8; this.vx = Math.random() < 0.5 ? -26 : 26; this.pause = 0; }
+  update(G, dt) {
+    if (this.baseUpdate(G, dt)) return;
+    if (this.pause > 0) { this.pause -= dt; return; }
+    const h = moveBox(G, this, this.vx * dt, 0, this.moveOpts);
+    if (h.hitX || Math.random() < dt * 0.4) { this.vx = -this.vx; this.pause = 0.4; }
+    // 플레이어와 같은 줄이면 빨라짐
+    const p = G.player; this.vx = Math.sign(this.vx) * (Math.abs(p.y - this.y) < 10 ? 52 : 26);
+  }
+  hurt(G, dmg, fx, fy, power) {
+    if (Math.abs(fx - this.x) > Math.abs(fy - this.cy()) + 2) {   // 옆에서 침 → 등딱지
+      if (this.flash <= 0) { sfx('clink'); this.flash = 0.06; }
+      if (!G.flags.crab_said) { G.flags.crab_said = true; G.toast('딱딱한 등딱지에 칼이 튕겨 나갔다.'); }
+      return false;
+    }
+    return super.hurt(G, dmg, fx, fy, power);
+  }
+  sprite() { return CRAB[this.pause > 0 ? 0 : Math.floor(this.t * 6) % 2]; }
+}
+
+// ---------- 먹 슬라임: 통통 튀어 다가옴. 지우개에 닿으면 한 번에 지워짐 ----------
+export class Slime extends Enemy {
+  constructor(x, y) { super(x, y); this.hp = 2; this.hw = 6; this.hh = 7; this.hopT = 0.5 + Math.random(); this.vx = 0; this.vy = 0; this.inky = true; }
+  update(G, dt) {
+    if (this.baseUpdate(G, dt)) return;
+    this.hopT -= dt;
+    if (this.hopT <= 0) { const p = G.player, a = Math.atan2(p.y - this.y, p.x - this.x) + (Math.random() - 0.5); this.vx = Math.cos(a) * 40; this.vy = Math.sin(a) * 40; this.hopT = 0.9 + Math.random() * 0.6; this.go = 0.3; }
+    if (this.go > 0) { this.go -= dt; moveBox(G, this, this.vx * dt, this.vy * dt, this.moveOpts); }
+  }
+  erase(G) { this.hp = 0; sfx('erase'); this.die(G); }
+  sprite() { return SLIME[this.go > 0 ? 1 : 0]; }
+}
+
+// ---------- 먹 슬라임 덩어리 (중간 보스): 맞을수록 작아지고 빨라짐 ----------
+export class BigSlime extends Enemy {
+  constructor(x, y) { super(x, y); this.hp = 12; this.maxHp = 12; this.hw = 13; this.hh = 18; this.contact = 2; this.weight = 3; this.dropTable = 'big'; this.inky = true; this.hopT = 1.5; this.vx = 0; this.vy = 0; }
+  get size() { return this.hp > 8 ? 0 : this.hp > 4 ? 1 : 2; }
+  update(G, dt) {
+    if (this.baseUpdate(G, dt)) return;
+    const sz = this.size; this.hw = [13, 10, 7][sz]; this.hh = [18, 14, 11][sz];
+    this.hopT -= dt;
+    if (this.hopT <= 0) {
+      const p = G.player, a = Math.atan2(p.y - this.y, p.x - this.x) + (Math.random() - 0.5) * 0.5, sp = [55, 75, 100][sz];
+      this.vx = Math.cos(a) * sp; this.vy = Math.sin(a) * sp; this.go = 0.5; this.hopT = [1.6, 1.2, 0.8][sz];
+    }
+    if (this.go > 0) { this.go -= dt; const h = moveBox(G, this, this.vx * dt, this.vy * dt, this.moveOpts); if (h.hitX) this.vx = -this.vx; if (h.hitY) this.vy = -this.vy; }
+  }
+  erase(G) { this.flash = 0; this.hurt(G, 3, G.player.x, G.player.y); sfx('erase'); }
+  roped(G) { sfx('clink'); return 'bounce'; }
+  sprite() { const f = BIGSLIME[this.size]; return f[this.go > 0 ? 1 : 0]; }
+}
+
+export const ENEMY_KINDS = { mush: Mush, bigmush: BigMush, rocky: Rocky, beetle: Beetle, bat: Bat, frog: Frog, spider: Spider, crab: Crab, slime: Slime, bigslime: BigSlime };
