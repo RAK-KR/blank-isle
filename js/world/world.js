@@ -74,7 +74,7 @@ export class Room {
     // 물 빼기: 스위치를 누른 뒤로는 물이 바닥이 됨
     if (d.drain && flags[d.drain]) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c] === 'w') g[r][c] = this.dungeon ? '_' : '.';
     // 태운 거미줄
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c] === 'Y' && flags[`web_${this.id}_${c}_${r}`]) g[r][c] = '_';
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c] === 'Y' && flags[`web_${this.id}_${c}_${r}`]) g[r][c] = this.dungeon || this.area === 'in' ? '_' : '.';
     // 지운 먹 벽, 목판으로 메운 구덩이
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       if (g[r][c] === 'm' && flags[`erase_${this.id}_${c}_${r}`]) g[r][c] = this.dungeon ? '_' : '.';

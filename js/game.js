@@ -96,6 +96,7 @@ export class Game {
 
   spawnRoom() {
     const r = this.room, d = r.def;
+    this.leverBusy = false; this.graceT = 1.5;
     this.ents = []; this.barriers = []; this.doors = []; this.zones = []; this.bossBar = null; this.fogLevel = 0; this.barrierSaid = false; this.torchSeq = []; this.torchResetting = false;
     clearFx('room');
     const at = (tx, ty) => [tx * 16 + 8, ty * 16 + 15];
@@ -209,6 +210,7 @@ export class Game {
     this.timers = this.timers.filter(tm => tm.t > 0);
     due.forEach(tm => tm.f());
     if (this.shakeT > 0) this.shakeT -= dt;
+    if (this.graceT > 0 && !this.busy && !this.trans && !this.fadeTo) this.graceT -= dt;
     if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; }
 
     if (this.mode === 'title') return this.updateTitle(dt);
@@ -464,7 +466,7 @@ export class Game {
   }
   burnWeb(tx, ty) {
     const r = this.room;
-    r.setTile(tx, ty, '_'); this.flags[`web_${r.id}_${tx}_${ty}`] = true;
+    r.setTile(tx, ty, r.dungeon || r.area === 'in' ? '_' : '.'); this.flags[`web_${r.id}_${tx}_${ty}`] = true;
     sfx('burn'); this.debris(tx * 16 + 8, ty * 16 + 8, [3, 2], 8);
     spawnFx('poof', tx * 16 + 8, ty * 16 + OY + 4, { light: 0.6, life: 0.6 });
   }
@@ -506,8 +508,12 @@ export class Game {
       for (const o of this.ents) if (o instanceof Lever && o !== lv) o.locked = true;
       return;
     }
-    // 틀림: 레버가 되돌아가고 먹 슬라임이 쏟아짐
+    // 틀림: 레버가 되돌아가고 먹 슬라임이 쏟아짐 (되돌아가는 동안 다른 레버는 안 움직임)
+    this.leverBusy = true;
+    const roomId = this.room.id;
     this.timers.push({ t: 0.5, f: () => {
+      this.leverBusy = false;
+      if (this.room.id !== roomId) return;
       for (const o of this.ents) if (o instanceof Lever) o.down = false;
       sfx('error'); this.shake(0.3, 1);
       for (const [x, y] of [[40, 120], [216, 120]]) { const sl = new ENEMY_KINDS.slime(x, y); this.ents.push(sl); this.poof(x, y - 4); }
@@ -532,7 +538,7 @@ export class Game {
         await S.wait(0.4);
         await S.say('측량국 창병', lines[Math.min(n, 3) - 1]);
         if (n === 1) await S.say(null, '솔은 목덜미를 잡혀 끌려 나왔다.');
-        const e = this.entry;
+        const sf = this.room.def.safe, e = sf ? { room: this.room.id, x: sf[0], y: sf[1] } : this.entry;
         await S.fade(1, 0.3);
         this.enterRoom(e.room, e.x, e.y);
         await S.fade(-1, 0.3);
