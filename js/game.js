@@ -715,7 +715,7 @@ export class Game {
   penStroke(x0, y0, x1, y1) {
     const r = this.room, made = [];
     const occupied = (tx, ty) => {
-      const box = [tx * 16 + 1, ty * 16 + 1, tx * 16 + 15, ty * 16 + 15];
+      const box = [tx * 16, ty * 16, tx * 16 + 16, ty * 16 + 16];   // 칸 전체: 가장자리에 걸쳐 선 것도 막음 (벽 속에 갇힘 방지)
       if (overlap(box, this.player.rect())) return true;
       return this.ents.some(e => !e.dead && (e.solid || e.enemy || e instanceof Pickup || e instanceof Leg || e.interact) && !e.boss && overlap(box, e.rect()));
     };

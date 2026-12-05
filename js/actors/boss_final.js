@@ -182,7 +182,7 @@ export class FinalBoss extends Ent {
       const slump = this.state === 'slump' ? 10 : 0;
       const f = BEAST[Math.floor(this.t * 2) % 2];
       const img = this.stage === 'trans' && Math.floor(this.st * 10) % 2 ? f.f : f.n;
-      if (this.stage === 'beast' || this.st < 1.2) ctx.drawImage(img, Math.round(this.bx - 36), Math.round(this.by - 44 + slump - 14));
+      if (this.stage === 'beast' || this.st < 1.2) ctx.drawImage(img, Math.round(this.bx - img.width / 2), Math.round(this.by - img.height + slump - 12));
       if (this.state === 'slump') { const a = this.t * 6; ctx.drawImage(STAR, Math.round(this.bx + Math.cos(a) * 14), Math.round(this.by - 50 + Math.sin(a) * 3)); }
     }
     // 바스크

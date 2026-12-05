@@ -20,7 +20,7 @@ export class Stone extends Ent {
   draw(ctx) {
     if (this.sink >= 1) return;
     const s = this.lit > 0 ? STONE.lit : STONE.dark, img = this.flash > 0 && Math.floor(this.flash * 40) % 2 ? s.f : s.n;
-    const cut = Math.round(this.sink * 46);
+    const cut = Math.round(this.sink * (img.height - 2));
     ctx.drawImage(img, 0, 0, img.width, img.height - cut, Math.round(this.x - img.width / 2), Math.round(this.y - img.height + 1 + cut), img.width, img.height - cut);
     if (this.lit > 0) { ctx.fillStyle = SHADES[0]; const w = Math.round(22 * this.lit); ctx.fillRect(Math.round(this.x - 11), Math.round(this.y + 3), w, 2); }
   }

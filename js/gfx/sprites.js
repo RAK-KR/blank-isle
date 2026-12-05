@@ -1,6 +1,7 @@
 // 모든 그림. 글자 0~3은 명암(0 가장 어두움), '.'은 투명.
 // 스프라이트는 바깥선(0)을 자동으로 두릅니다.
 import { SHADES } from '../core/palette.js';
+import * as BA from './bossart.js';
 
 export function cv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
@@ -133,84 +134,16 @@ export const STAR = spr(['..3..', '.333.', '33333', '.333.', '..3..'], 'star');
 
 // ================= 보스: 덩굴갑옷 멧돼지 (왼쪽을 봄, 66×46 원래 크기로 그림) =================
 const ell = (cx, cy, rx, ry) => (i, j) => ((i + 0.5 - cx) / rx) ** 2 + ((j + 0.5 - cy) / ry) ** 2 <= 1;
-export const BOAR_W = 48, BOAR_H = 31;
-// 줄마다 [왼쪽, 오른쪽] 몸통 윤곽 (왼쪽을 봄: 이마가 비스듬히 코끝까지 내려감)
-const BOAR_SPAN = { 4: [18, 26], 5: [16, 30], 6: [15, 34], 7: [14, 37], 8: [13, 40], 9: [12, 42], 10: [11, 44], 11: [10, 45], 12: [9, 46], 13: [8, 46],
-  14: [6, 47], 15: [4, 47], 16: [4, 47], 17: [4, 47], 18: [4, 47], 19: [4, 46], 20: [4, 46], 21: [5, 45], 22: [8, 44], 23: [13, 42] };
-function paintBoar(phase) {
-  const W = BOAR_W, H = BOAR_H, g = Array.from({ length: H }, () => Array(W).fill('.'));
-  const set = (i, j, c) => { if (i >= 0 && j >= 0 && i < W && j < H) g[j][i] = c; };
-  const inside = (i, j) => BOAR_SPAN[j] && i >= BOAR_SPAN[j][0] && i <= BOAR_SPAN[j][1];
-  // 다리: 먼 다리(가장 어두움) → 가까운 다리
-  const sh = phase === 0 ? [0, 0, 0, 0] : phase === 1 ? [-2, 1, 1, -2] : [1, -2, -2, 1];
-  const up = phase === 0 ? [0, 0, 0, 0] : phase === 1 ? [1, 0, 0, 1] : [0, 1, 1, 0];
-  for (const [lx0, w, k, far] of [[10, 4, 0, true], [33, 4, 1, true], [14, 5, 2, false], [37, 5, 3, false]]) {
-    const lx = lx0 + sh[k], bottom = 29 - up[k];
-    for (let j = 22; j <= bottom - 2; j++) for (let i = lx; i < lx + w; i++) set(i, j, far ? '0' : (i === lx ? '2' : '1'));
-    for (let i = lx - (far ? 0 : 1); i < lx + w; i++) { set(i, bottom - 1, '0'); set(i, bottom, '0'); }
-    if (!far) set(lx + 2, bottom, '.');
-  }
-  // 몸통
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    if (!inside(i, j)) continue;
-    let c = '1';
-    if (!inside(i, j - 1)) c = '2';
-    if (!inside(i, j + 1) || (!inside(i, j + 2) && i > 14)) c = '0';
-    if (((i - 11) / 4.5) ** 2 + ((j - 17) / 2.6) ** 2 <= 1) c = '2';          // 볼
-    set(i, j, c);
-  }
-  // 코끝
-  for (let j = 15; j <= 20; j++) set(3, j, '2');
-  for (let j = 16; j <= 19; j++) set(2, j, '2');
-  set(2, 17, '0'); set(3, 19, '0');
-  // 갈기 (뒤로 누운 뻣뻣한 털)
-  for (const [x, len] of [[19, 2], [22, 3], [25, 4], [28, 4], [31, 3], [34, 3], [37, 2], [40, 2]]) {
-    let top = 0; while (top < H && !inside(x, top)) top++;
-    for (let k = 1; k <= len; k++) set(x + (k >> 1), top - k, '0');
-  }
-  // 귀
-  for (const [i, j, c] of [[20, 1, '1'], [20, 2, '2'], [21, 2, '1'], [19, 3, '2'], [20, 3, '0'], [21, 3, '0'], [22, 3, '1'], [18, 4, '1'], [19, 4, '1'], [20, 4, '0'], [21, 4, '1'], [22, 4, '1'], [23, 4, '1']]) set(i, j, c);
-  // 뺨 뒤 목선 (머리와 몸을 나눔)
-  for (const [i, j] of [[18, 12], [19, 13], [19, 14], [19, 15], [19, 16], [18, 17], [18, 18], [17, 19]]) set(i, j, '0');
-  // 성난 눈과 눈썹
-  for (const [i, j] of [[15, 10], [14, 10], [13, 11], [12, 11], [11, 11]]) set(i, j, '0');
-  set(12, 12, '3'); set(13, 12, '0'); set(12, 13, '0'); set(13, 13, '0');
-  // 입
-  for (let i = 5; i <= 13; i++) set(i, i < 9 ? 21 : 22, '0');
-  // 털 결 (짧은 붓질)
-  for (const [x, y] of [[25, 9], [32, 9], [39, 12], [28, 14], [36, 16], [43, 15], [23, 17], [31, 19]]) { set(x, y, '0'); set(x + 1, y, '0'); set(x + 2, y + 1, '0'); }
-  // 엄니: 아래턱에서 앞으로 나와 위로 휨
-  for (const [i, j] of [[7, 22], [6, 22], [5, 23], [4, 23], [3, 22], [2, 22], [1, 21], [0, 20], [0, 19], [1, 18]]) set(i, j, '3');
-  // 꼬리
-  for (const [i, j] of [[46, 10], [47, 9], [47, 11]]) set(i, j, '0');
-  return g.map(r => r.join(''));
-}
-function paintPlate() {
-  const W = 13, H = 9, rows = [], inside = ell(6.5, 5, 6.5, 4);
-  for (let j = 0; j < H; j++) {
-    let r = '';
-    for (let i = 0; i < W; i++) {
-      if (!inside(i, j)) { r += (j === 0 && (i === 3 || i === 9)) || (j === 1 && i === 6) ? '0' : '.'; continue; }
-      let c = '2';
-      if (!inside(i - 1, j - 1)) c = '3';
-      if (!inside(i, j + 1)) c = '0';
-      const vy = 5 + Math.round(Math.sin(i * 0.9) * 1.2);
-      if (j === vy) c = '0';
-      if ((i === 3 && j === vy - 1) || (i === 9 && j === vy - 1)) c = '3';
-      r += c;
-    }
-    rows.push(r);
-  }
-  return rows;
-}
-const boarFrames = [0, 1, 2].map(ph => spr(paintBoar(ph), 'boar' + ph));
+// 덩굴갑옷 멧돼지: bossart.js에서 원래 크기로 그림
+export const BOAR_W = BA.BOAR_W, BOAR_H = BA.BOAR_H;
+const boarFrames = [0, 1, 2].map(ph => spr(BA.boarRows(ph), 'boar' + ph));
 export const BOAR = {
   left: boarFrames.map(c => ({ n: c, f: invert(c) })),
   right: boarFrames.map(c => ({ n: flipX(c), f: flipX(invert(c)) })),
 };
 // 판 위치 (왼쪽을 볼 때 그림 안 좌표, 판 가운데)
-export const PLATE_SPOTS = [[25, 5], [33, 7], [41, 10]];
-export const PLATE = spr(paintPlate(), 'plate');
+export const PLATE_SPOTS = BA.BOAR_PLATES;
+export const PLATE = spr(BA.plateRows(), 'plate');
 export const PLATE_BIT = spr(['22', '20'], 'plateBit');
 
 // ================= 사람들 =================
@@ -423,44 +356,8 @@ export const PAGE = [
   withFlash(spr(['........', '.333333.', '32233223', '3233.323', '...00...'], 'page1')),
 ];
 
-// 책벌레 여왕 52×34: 가운데 마디 몸통, 양쪽 날개는 글줄이 적힌 책장
-function paintQueen(ph) {
-  return paint(52, 34, P => {
-    const up = ph === 1;
-    // 날개 (책장 두 겹)
-    for (const side of [-1, 1]) {
-      for (let layer = 0; layer < 2; layer++) {
-        const w = layer ? 16 : 20, h = layer ? 11 : 14;
-        const cx = 26 + side * (layer ? 13 : 12), top = (up ? 1 : 6) + layer * 9;
-        const x0 = side < 0 ? cx - w + 6 : cx - 6;
-        for (let j = 0; j < h; j++) {
-          const skew = Math.round((up ? -1 : 1) * j * 0.25) * -side;
-          const xx = x0 + skew;
-          P(0, xx, top + j); P(0, xx + w - 1, top + j);
-          P(3, xx + 1, top + j, w - 2, 1);
-          if (j === 0 || j === h - 1) P(0, xx, top + j, w, 1);
-          else if (j % 3 === 1) P(1, xx + 3, top + j, w - 6 - (j * 3 % 5), 1);
-        }
-        // 찢어진 귀퉁이
-        const ex = side < 0 ? x0 : x0 + w - 3;
-        P('.', ex, top + h - 2, 3, 2);
-      }
-    }
-    // 몸통: 마디 4개
-    for (let k = 0; k < 5; k++) {
-      const y = 9 + k * 5, rw = k === 0 ? 5 : 6 - Math.abs(k - 2);
-      for (let j = 0; j < 5; j++) for (let i = -rw; i <= rw; i++) if ((i / (rw + 0.5)) ** 2 + ((j - 2) / 2.6) ** 2 <= 1) P(k === 0 ? 0 : 1, 26 + i, y + j);
-      if (k > 0) P(2, 25 - rw + 2, y + 1, 2, 1);
-    }
-    // 머리와 왕관(찢긴 종이)
-    for (let j = 0; j < 7; j++) for (let i = -4; i <= 4; i++) if ((i / 4.5) ** 2 + ((j - 3) / 3.4) ** 2 <= 1) P(0, 26 + i, 2 + j);
-    P(3, 23, 0, 1, 2); P(3, 25, 0, 1, 1); P(3, 27, 0, 1, 1); P(3, 29, 0, 1, 2); P(3, 23, 1, 7, 1);
-    P(3, 23, 4, 2, 2); P(3, 28, 4, 2, 2);
-    // 더듬이
-    P(0, 21, 1); P(0, 20, 0); P(0, 31, 1); P(0, 32, 0);
-  });
-}
-export const QUEEN = [withFlash(spr(paintQueen(0), 'queen0')), withFlash(spr(paintQueen(1), 'queen1'))];
+export const QUEEN = [withFlash(spr(BA.queenRows(0), 'queen0')), withFlash(spr(BA.queenRows(1), 'queen1'))];
+export const QUEEN_EYES = BA.QUEEN_EYES;
 
 // 측량국 감찰관 바스크: 납작 모자, 긴 외투, 안경
 NPC.bask = spr(['...000000...', '...000000...', '...011110...', '.0000000000.', '..33333333..', '..20022002..', '..33333333..', '...330033...', '....3333....', '..00022000..', '.0002222000.', '000022220000', '300002200003', '.0000000000.', '.0000000000.', '.0000000000.', '.0000000000.', '..00....00..', '.000....000.'], 'bask');
@@ -566,31 +463,9 @@ function paintBlob(w, h, wob) {
 }
 export const BIGSLIME = [[30, 22], [24, 18], [18, 14]].map(([w, h], k) => [withFlash(spr(paintBlob(w, h, 0), 'bs' + k + 'a')), withFlash(spr(paintBlob(w, h, 1.7), 'bs' + k + 'b'))]);
 
-// 목판 거인 (보스) 44×46. 가슴 판에 비대칭 무늬(ㄱ자). 사본은 무늬가 좌우 반대.
-function paintGiant(step, mirror) {
-  return paint(44, 46, P => {
-    const lx = step ? 1 : 0;
-    // 다리
-    P(0, 10 - lx, 34, 8, 12); P(1, 11 - lx, 35, 6, 10); P(0, 26 + lx, 34, 8, 12); P(1, 27 + lx, 35, 6, 10);
-    P(0, 8 - lx, 43, 11, 3); P(0, 25 + lx, 43, 11, 3);
-    // 몸통 (목판)
-    P(0, 6, 8, 32, 28); P(2, 7, 9, 30, 26); P(3, 7, 9, 30, 2); P(1, 7, 31, 30, 3);
-    for (let j = 13; j < 31; j += 4) P(1, 8, j, 28, 1);       // 나뭇결
-    // 가슴 판: 새긴 무늬
-    P(0, 13, 14, 18, 14); P(3, 14, 15, 16, 12);
-    const M = (x, y, w, h) => P(0, mirror ? 44 - x - w : x, y, w, h);
-    M(16, 17, 10, 3); M(23, 17, 3, 8); M(16, 23, 4, 2);       // ㄱ + 점
-    // 팔
-    P(0, 0, 12, 7, 18); P(1, 1, 13, 5, 16); P(0, 37, 12, 7, 18); P(1, 38, 13, 5, 16);
-    P(0, 0, 28, 8, 6); P(2, 1, 29, 6, 4); P(0, 36, 28, 8, 6); P(2, 37, 29, 6, 4);
-    // 머리 (도장 손잡이)
-    P(0, 15, 0, 14, 10); P(2, 16, 1, 12, 8); P(3, 16, 1, 12, 2);
-    P(0, 18, 4, 3, 3); P(0, 24, 4, 3, 3); P(3, 19, 5, 1, 1); P(3, 25, 5, 1, 1);
-  });
-}
 export const GIANT = {
-  real: [withFlash(spr(paintGiant(0, false), 'giant0')), withFlash(spr(paintGiant(1, false), 'giant1'))],
-  copy: [withFlash(spr(paintGiant(0, true), 'giantC0')), withFlash(spr(paintGiant(1, true), 'giantC1'))],
+  real: [withFlash(spr(BA.giantRows(0, false), 'giant0')), withFlash(spr(BA.giantRows(1, false), 'giant1'))],
+  copy: [withFlash(spr(BA.giantRows(0, true), 'giantC0')), withFlash(spr(BA.giantRows(1, true), 'giantC1'))],
 };
 
 // 거울 퍼즐: 다섯 칸 판. 목판(새김)과 찍은 종이
@@ -776,28 +651,7 @@ function paintJelly(w, h, k) {
 export const JELLY = [withFlash(spr(paintJelly(12, 13, 0), 'jelly0')), withFlash(spr(paintJelly(12, 13, 1), 'jelly1'))];
 export const JELLYQ = [withFlash(spr(paintJelly(26, 24, 0), 'jq0')), withFlash(spr(paintJelly(26, 24, 1), 'jq1'))];
 
-// 회색 날개 (보스) 64×40: 날개 위/아래, 내리꽂기
-function paintWing(pose) {
-  return paint(64, 40, P => {
-    // 몸통
-    P(0, 24, 12, 16, 22); P(1, 25, 13, 14, 20); P(2, 27, 14, 4, 14);
-    // 머리, 부리
-    P(0, 26, 4, 12, 10); P(1, 27, 5, 10, 8); P(3, 29, 7, 2, 2); P(3, 34, 7, 2, 2); P(0, 30, 13, 4, 5); P(3, 31, 13, 2, 3);
-    // 꼬리
-    P(0, 27, 33, 10, 6); P(1, 28, 34, 2, 5); P(1, 32, 34, 2, 5);
-    const up = pose === 0, dive = pose === 2;
-    for (const s of [-1, 1]) {
-      const X = s < 0 ? 24 : 40;
-      for (let k = 0; k < 22; k++) {
-        const x = s < 0 ? X - k - 1 : X + k;
-        const y = dive ? 14 + Math.floor(k * 0.9) : up ? 14 - Math.floor(k * 0.55) : 16 + Math.floor(k * 0.35);
-        const len = Math.max(3, 12 - Math.floor(k / 2.2));
-        P(0, x, y, 1, len); P(k % 4 === 0 ? 2 : 1, x, y + 1, 1, len - 2);
-      }
-    }
-  });
-}
-export const WING = { up: withFlash(spr(paintWing(0), 'wingU')), down: withFlash(spr(paintWing(1), 'wingD')), dive: withFlash(spr(paintWing(2), 'wingV')) };
+export const WING = { up: withFlash(spr(BA.wingRows(0), 'wingU')), down: withFlash(spr(BA.wingRows(1), 'wingD')), dive: withFlash(spr(BA.wingRows(2), 'wingV')) };
 
 // ================= 3막: 중앙산과 기준점 동굴 =================
 ITEM.divider = spr(['....00....', '...0330...', '...0330...', '....00....', '...0..0...', '..01..10..', '..0....0..', '.01....10.', '.0......0.', '01......10', '0........0'], 'divider');
@@ -820,18 +674,7 @@ export const BIGROCK = [0, 1].map(k => withFlash(spr(paint(30, 24, P => {
   P(0, 12, 16, 6, 1); P(0, 6, 22 - k, 5, 2); P(0, 19, 21 + k, 5, 2);
 }), 'bigrock' + k)));
 
-// 쌍둥이 기준석 (보스) 26×46: 돌기둥에 새긴 십자 기준 표시, 빛날 때는 표시가 밝음
-function paintStone(lit) {
-  return paint(26, 46, P => {
-    P(0, 3, 4, 20, 42); P(1, 4, 5, 18, 40); P(2, 4, 5, 4, 40); P(0, 1, 40, 24, 6); P(1, 2, 41, 22, 4);
-    P(0, 6, 0, 14, 6); P(2, 7, 1, 12, 4);                    // 머리돌
-    for (let j = 10; j < 38; j += 7) P(0, 4, j, 18, 1);       // 금
-    const s = lit ? 3 : 0;
-    P(s, 12, 14, 2, 16); P(s, 6, 21, 14, 2); P(s, 11, 20, 4, 4); // 십자 기준 표시
-    if (lit) { P(2, 10, 13, 6, 1); P(2, 5, 20, 1, 4); P(2, 20, 20, 1, 4); }
-  });
-}
-export const STONE = { dark: withFlash(spr(paintStone(false), 'stoneD')), lit: withFlash(spr(paintStone(true), 'stoneL')) };
+export const STONE = { dark: withFlash(spr(BA.stoneRows(false), 'stoneD')), lit: withFlash(spr(BA.stoneRows(true), 'stoneL')) };
 // 산꼭대기 기준점 돌 16×22
 export const BASESTONE = spr(paint(16, 22, P => {
   P(0, 2, 4, 12, 18); P(2, 3, 5, 10, 16); P(3, 3, 5, 2, 16); P(0, 0, 18, 16, 4); P(1, 1, 19, 14, 2);
@@ -858,28 +701,10 @@ TILE.contwall = tile(p => {       // 대륙 먹으로 그린 벽 (지우개로 �
   p(2, 5, 5, 2, 2); p(2, 9, 8, 2, 2); p(1, 6, 10, 4, 1);
 });
 // 먹짐승 몸통 72×44 (다리는 따로)
-export const BEAST = [0, 1].map(k => withFlash(spr(paint(72, 44, P => {
-  for (let j = 4; j < 40; j++) { const half = Math.round(34 * Math.sqrt(Math.max(0, 1 - ((j - 22) / 19) ** 2))); P(0, 36 - half, j, half * 2, 1); if (half > 1) P(1, 37 - half, j, half * 2 - 2, 1); }
-  for (let i = 8; i < 64; i += 6) P(0, i, 6 + ((i / 6 + k) % 2) * 2, 3, 6);   // 등의 먹 가시
-  P(0, 50, 10, 20, 18); P(1, 51, 11, 18, 16);                                  // 머리
-  P(3, 58, 15, 4, 4); P(0, 59, 16, 2, 2); P(3, 64, 15, 3, 4); P(0, 65, 16, 1, 2);
-  P(0, 55, 23 + k, 14, 2); for (let i = 56; i < 68; i += 3) P(3, i, 22 + k, 1, 2);
-  P(2, 20, 16, 18, 10); P(1, 22, 18, 14, 6);                                   // 배의 먹 웅덩이(핵이 숨은 곳)
-}), 'beast' + k)));
-export const BEASTLEG = withFlash(spr(paint(12, 22, P => { P(0, 3, 0, 7, 20); P(1, 4, 1, 5, 18); P(0, 0, 18, 12, 4); P(1, 1, 19, 10, 2); P(2, 5, 2, 1, 8); }), 'beastLeg'));
-export const CORE = withFlash(spr(paint(12, 12, P => { P(0, 2, 0, 8, 12); P(0, 0, 2, 12, 8); P(3, 2, 2, 8, 8); P(2, 4, 4, 4, 4); P(3, 5, 5, 1, 1); }), 'core'));
-// 바스크 (싸움) 20×32: 높은 모자, 둥근 안경, 긴 외투, 등기 도장
-function paintBask(pose) {
-  return paint(20, 32, P => {
-    P(0, 5, 0, 10, 8); P(1, 6, 1, 8, 6); P(0, 3, 8, 14, 2);                 // 모자
-    P(3, 5, 10, 10, 6); P(0, 6, 11, 3, 3); P(0, 11, 11, 3, 3); P(3, 7, 12, 1, 1); P(3, 12, 12, 1, 1); P(0, 9, 12, 2, 1);
-    P(0, 3, 16, 14, 14); P(1, 4, 17, 12, 12); P(0, 9, 17, 2, 12); P(3, 9, 17, 1, 3);
-    P(0, 5, 30, 4, 2); P(0, 11, 30, 4, 2);
-    if (pose === 1) { P(0, 15, 2, 5, 14); P(2, 16, 3, 3, 4); P(0, 14, 0, 6, 3); }   // 도장을 높이 듦
-    else { P(0, 16, 18, 4, 8); P(2, 16, 24, 4, 3); }
-  });
-}
-export const BASK = [withFlash(spr(paintBask(0), 'bask0')), withFlash(spr(paintBask(1), 'bask1'))];
+export const BEAST = [0, 1].map(k => withFlash(spr(BA.beastRows(k), 'beast' + k)));
+export const BEASTLEG = withFlash(spr(BA.beastLegRows(), 'beastLeg'));
+export const CORE = withFlash(spr(BA.coreRows(), 'core'));
+export const BASK = [withFlash(spr(BA.baskRows(0), 'bask0')), withFlash(spr(BA.baskRows(1), 'bask1'))];
 export const BOTTLE = spr(['.00.', '0330', '.00.', '0110', '0110', '0110', '.00.'], 'bottle');
 // 왕립 등기함 24×30
 export const REGISTRY = spr(paint(24, 30, P => {

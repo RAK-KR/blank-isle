@@ -3,7 +3,7 @@
 // 여왕은 켜진 횃불로 날아가 날갯짓으로 끔. 급강하 뒤 잠깐 낮게 떠 있을 때가 치기 좋은 때.
 // 체력 절반 아래: 횃불을 더 자주 끄고, 가끔 책장 나방 떼로 흩어짐(베면 여왕이 약해짐).
 import { Ent } from './entity.js';
-import { QUEEN } from '../gfx/sprites.js';
+import { QUEEN, QUEEN_EYES } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 import { sfx } from '../core/audio.js';
 import { PageMoth } from './enemies.js';
@@ -167,7 +167,7 @@ export class Queen extends Ent {
     } else if (Math.floor(this.t * 3) % 5) {
       // 어둠 속: 눈만 반짝
       ctx.fillStyle = SHADES[3];
-      ctx.fillRect(X + 23, Y + 5, 2, 2); ctx.fillRect(X + 29, Y + 5, 2, 2);
+      for (const [ex, ey] of QUEEN_EYES) ctx.fillRect(X + ex + 1, Y + ey + 1, 2, 2);   // 그림 바깥선 1칸 포함
     }
   }
 }
