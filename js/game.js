@@ -6,7 +6,7 @@ import { sfx, playMusic, playJingle, stopMusic, initAudio, setMuted, isMuted } f
 import { text, box, FONT, FONT_S, width as textWidth } from './core/text.js';
 import { spawnFx, updateFx, drawFx, clearFx } from './core/fx.js';
 import { writeSave, loadSave, hasSave, clearSave } from './core/save.js';
-import { Room, neighborId, parseId, roomExists, RW, RH } from './world/world.js';
+import { Room, neighborId, parseId, roomExists, RW, RH, DUNGEONS } from './world/world.js';
 import { Player } from './actors/player.js';
 import { Ink } from './actors/ink.js';
 import { ENEMY_KINDS } from './actors/enemies.js';
@@ -20,7 +20,7 @@ import { FinalBoss } from './actors/boss_final.js';
 import { drawDark } from './world/light.js';
 import { BAYER } from './world/bayer.js';
 import { LAMP_R } from './items/lamp.js';
-import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, DoorVine, InkSwitch, Gate, WoodBlock, Plate, Lever, MiraSign, SmudgeSign, CopyMap, Papers, MiraNote, FloorPlate, Leg, BaseStone, Fortress, Registry } from './actors/objects.js';
+import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, DoorVine, InkSwitch, Gate, WoodBlock, Plate, Lever, MiraSign, SmudgeSign, CopyMap, Papers, MiraNote, FloorPlate, Leg, BaseStone, Fortress, Registry, Hatch } from './actors/objects.js';
 import { overlap, moveBox, collides } from './actors/entity.js';
 import { Dialog } from './story/dialog.js';
 import { EVENTS, TALK, ITEM_INFO } from './story/events.js';
@@ -175,9 +175,39 @@ export class Game {
       this.ents.push(this.boss);
     }
     if (d.rewards && this.flags['boss_' + r.area]) this.spawnRewards(false, true);
+    if (this.secretOpen()) this.spawnHatch(false);
   }
 
   /** 보스 보상 놓기 (이미 주운 것은 빼고). withChest: 상자도 함께 */
+  /** 선생님의 뒷길: 던전 1~5 보스 방, 보스를 깬 뒤 (등대는 선생님 이야기가 끝난 뒤) */
+  secretOpen() {
+    const r = this.room;
+    if (!r.def.boss || !/^d[1-5]$/.test(r.area) || !this.flags['boss_' + r.area]) return false;
+    return r.area !== 'd4' || !!this.flags.act2_done;
+  }
+  spawnHatch(pop) {
+    const r = this.room, d = DUNGEONS[r.area];
+    const ent = Object.values(d.rooms).find(x => x.doors && x.doors.s === 'exit' && x.exit);
+    if (!ent || this.ents.some(e => e instanceof Hatch)) return null;
+    const [tx, ty] = r.def.secret || [11, 7];
+    const h = new Hatch(tx * 16 + 8, ty * 16 + 8, ent.exit);
+    if (pop) h.pop = 0.5;
+    this.ents.push(h); return h;
+  }
+  /** 보스 쓰러뜨린 장면 끝에 부름: 잉크가 G 표시를 문지르면 뒷길이 드러남 */
+  async revealSecret(S) {
+    if (!this.secretOpen()) return;
+    const h = this.spawnHatch(true); if (!h) return;
+    sfx('slam'); this.shake(0.3, 1); this.debris(h.x, h.y, [2, 1], 8);
+    const first = !this.flags.secret_seen;
+    this.flags.secret_seen = true;
+    if (first) {
+      this.ink.setEmote('!', 1.6);
+      await S.say(null, '잉크가 바닥의 "G" 표시를 문지르자\n돌판이 열리며 아래로 계단이 드러났다.');
+      await S.say(null, '선생님이 파 둔 뒷길이다.\n(밟으면 던전 입구 밖으로 나간다)');
+    } else this.toast('바닥에 선생님의 뒷길이 열렸다.');
+  }
+
   spawnRewards(pop, withChest) {
     for (const rw of this.room.def.rewards || []) {
       if (rw.kind && !this.flags['got_' + rw.id]) this.ents.push(new Pickup(rw.x, rw.y, rw.kind, { id: rw.id, pop }));

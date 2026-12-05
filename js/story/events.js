@@ -338,6 +338,7 @@ export const EVENTS = {
     G.ink.setEmote('!', 1.6);
     await S.say(null, '흩어진 덩굴 밑동에\n먹으로 쓴 글자가 남아 있다. "G"');
     await S.say(null, '…선생님 글씨다.\n탑 꼭대기에 상자가 하나 남아 있다.');
+    await G.revealSecret(S);
   },
 
   async trial_end(S, G) {
@@ -510,6 +511,7 @@ export const EVENTS = {
     await S.say(null, '잉크가 위 화면 북쪽 바닷가에\n동그라미를 쳤다.');
     G.save();
     await S.say(null, '인쇄소 앞에서 북쪽으로\n오솔길이 나 있었다.');
+    await G.revealSecret(S);
   },
 
   // ================= 3막: 중앙산, 기준점 동굴 =================
@@ -548,6 +550,7 @@ export const EVENTS = {
     await S.say(null, '북쪽 벽 너머로 바람 소리가 난다.');
     G.ink.setEmote('!', 1.4);
     await S.say(null, '…산꼭대기로 이어지는 길이다.');
+    await G.revealSecret(S);
   },
 
   // ================= 3막: 잉크샘 요새, 마지막 =================
@@ -849,6 +852,7 @@ export const EVENTS = {
     await S.wait(2);
     G.save();
     await S.say(null, '중앙산은 마을 북쪽,\n섬 한가운데다.');
+    await G.revealSecret(S);
   },
 
   // ================= 2막 중반: 측량국 캠프 =================
@@ -1034,6 +1038,7 @@ export const EVENTS = {
     await S.say(null, '전부 선생님 글씨다. 귀퉁이마다 "G".\n…그런데 그려진 길이 다 다르다.');
     G.ink.setEmote('!', 2);
     await S.say(null, '잉크가 솔 소매를 잡아끈다.\n밖으로 나가자는 것 같다.');
+    await G.revealSecret(S);
   },
 
   async act1_rub(S, G) {
