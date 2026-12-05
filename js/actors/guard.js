@@ -90,7 +90,7 @@ export class Guard extends Ent {
     const ox = this.x, oy = this.y;
     // 가로세로 나눠 걷기 (먼저 긴 쪽)
     const mx = dx / d * s, my = dy / d * s;
-    moveBox(G, this, mx, my, { nudge: true, ignore: o => o === G.player });
+    moveBox(G, this, mx, my, { ignore: o => o === G.player });   // 밀어 비켜 가기(nudge)는 안 씀: 펜 벽에 막혔을 때 상자 속으로 밀려 들어갔었음
     this.moving = true; this.walkT += dt;
     if (Math.hypot(this.x - ox, this.y - oy) < s * 0.2) { this.stuckT = (this.stuckT || 0) + dt; if (this.stuckT > 0.8) { this.stuckT = 0; return 'stuck'; } }
     else this.stuckT = 0;

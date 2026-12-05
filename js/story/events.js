@@ -4,6 +4,7 @@ import { Npc, Chest, Pickup } from '../actors/objects.js';
 import { Ent, moveBox } from '../actors/entity.js';
 import { spawnFx, clearFx } from '../core/fx.js';
 import { memoSnapshot, addInkMark, copyInk } from '../map/topscreen.js';
+import { Runner } from '../actors/objects.js';
 import { SHADES } from '../core/palette.js';
 import { stopMusic } from '../core/audio.js';
 
@@ -19,6 +20,8 @@ export const ITEM_INFO = {
     text: G => G.room.area === 'd1' ? '선생님의 탑 도면을 얻었다!\n위 화면에 탑의 방들이 그려졌다.\n구석 메모: "큰 열쇠 — 2층 서쪽 방"'
       : G.room.area === 'd2' ? '기록보관소의 옛 배치도를 얻었다!\n위 화면에 방들이 그려졌다.\n물에 젖어 군데군데 번져 있다.'
       : G.room.area === 'd4' ? '등대 층별 배치도를 얻었다!\n위 화면에 층마다 방들이 그려졌다.'
+      : G.room.area === 'd5' ? '동굴 측량도를 얻었다!\n위 화면에 굴들이 그려졌다.'
+      : G.room.area === 'd6' ? '요새 배치도를 얻었다!\n위 화면에 방들이 그려졌다.'
       : '인쇄소 작업 배치도를 얻었다!\n위 화면에 방들이 그려졌다.' },
   pen: { big: true, img: () => ITEM.pen, apply: (G, inv) => { inv.pen = true; inv.penMax = inv.penMax || 5; if (!inv.slots.c) inv.slots.c = 'pen'; else if (!inv.slots.b) inv.slots.b = 'pen'; },
     text: G => G.inv.slots.b === 'pen' || G.inv.slots.c === 'pen'
@@ -30,6 +33,16 @@ export const ITEM_INFO = {
       await S.say(null, '구덩이 위에 그으면 다리,\n바닥에 그으면 벽이 된다.\n먹은 다섯 칸까지.');
       await S.say(null, '새로 그으면 먼저 그은 것부터\n사라진다. 방을 나가도 사라진다.\n(방향키와 Z로도 그을 수 있다)');
     } },
+  divider: { big: true, img: () => ITEM.divider, apply: (G, inv) => { inv.divider = true; if (!inv.slots.c) inv.slots.c = 'divider'; else if (!inv.slots.b) inv.slots.b = 'divider'; },
+    text: G => G.inv.slots.b === 'divider' || G.inv.slots.c === 'divider'
+      ? `디바이더(두 발 컴퍼스)를 얻었다!\n${G.inv.slots.b === 'divider' ? 'X' : 'C'} 버튼으로 다리 하나를 꽂고,\n한 번 더 누르면 그 자리로 돌아온다.`
+      : '디바이더를 얻었다!\n메뉴(Enter)에서 X나 C 칸에 끼우면\n꽂아 둔 자리로 순간이동한다.',
+    after: async (S, G) => {
+      await S.say(null, '손잡이에 선생님 글씨가 있다.\n"한 발은 기준에, 한 발은 앞으로."');
+      await S.say(null, '다리는 같은 방 안에서만 쓸 수 있다.\n방을 나가면 저절로 접힌다.');
+    } },
+  stonebit: { big: true, img: () => ITEM.stonebit, apply: (G, inv) => { inv.stone = (inv.stone || 0) + 1; },
+    text: '보스 전리품 "기준석 파편"을 얻었다!\n디바이더를 더 멀리 꽂을 수 있을 것 같다.\n(대장장이는 다음 업데이트에서)' },
   feather: { big: true, img: () => ITEM.feather, apply: (G, inv) => { inv.feather = (inv.feather || 0) + 1; },
     text: '보스 전리품 "회색 깃털"을 얻었다!\n잉크 펜을 더 길게 그을 수 있을 것 같다.\n(대장장이는 다음 업데이트에서)' },
   eraser: { big: true, img: () => ITEM.eraser, apply: (G, inv) => { inv.eraser = true; if (!inv.slots.c) inv.slots.c = 'eraser'; else if (!inv.slots.b) inv.slots.b = 'eraser'; },
@@ -293,6 +306,8 @@ export const EVENTS = {
     if (G.room.area === 'd2') return EVENTS.queen_intro(S, G);
     if (G.room.area === 'd3') return EVENTS.giant_intro(S, G);
     if (G.room.area === 'd4') return EVENTS.wing_intro(S, G);
+    if (G.room.area === 'd5') return EVENTS.twins_intro(S, G);
+    if (G.room.area === 'd6') return EVENTS.final_intro(S, G);
     const b = G.boss;
     await S.wait(0.6);
     await S.say(null, '탑 꼭대기.\n덩굴에 뒤덮인 커다란 멧돼지가\n콧김을 뿜는다!');
@@ -309,6 +324,8 @@ export const EVENTS = {
     if (G.room.area === 'd2') return EVENTS.queen_dead(S, G);
     if (G.room.area === 'd3') return EVENTS.giant_dead(S, G);
     if (G.room.area === 'd4') return EVENTS.wing_dead(S, G);
+    if (G.room.area === 'd5') return EVENTS.twins_dead(S, G);
+    if (G.room.area === 'd6') return EVENTS.final_dead(S, G);
     G.flags['boss_' + G.room.area] = true;
     for (const d of Object.values(G.room.doors)) d.open = true;
     stopMusic();
@@ -483,6 +500,235 @@ export const EVENTS = {
     await S.say(null, '잉크가 위 화면 북쪽 바닷가에\n동그라미를 쳤다.');
     G.save();
     await S.say(null, '인쇄소 앞에서 북쪽으로\n오솔길이 나 있었다.');
+  },
+
+  // ================= 3막: 중앙산, 기준점 동굴 =================
+  async cave5_enter(S, G, door) {
+    await S.say(null, '산허리에 뚫린 굴.\n입구 돌에 십자 표시가 새겨져 있다.');
+    G.warpTo(door.to, door.ax, door.ay);
+  },
+  async d5_first(S, G) {
+    G.flags.d5_first = true;
+    await S.wait(0.4);
+    await S.say(null, '서늘한 바람이 굴 안쪽에서 불어온다.\n벽마다 옛 측량 표시가 남아 있다.');
+    G.ink.setEmote('!', 1.2);
+    await S.say(null, '잉크가 표시를 하나하나\n코로 짚어 보고 있다.');
+  },
+  async twins_intro(S, G) {
+    const b = G.boss;
+    await S.wait(0.6);
+    await S.say(null, '굴 끝, 양쪽 벽에\n똑같은 돌기둥이 하나씩 서 있다.');
+    S.sfx('slam'); G.shake(0.6, 2);
+    await S.say(null, '두 기둥이 함께 땅을 울렸다!\n…서로 너무 멀리 떨어져 있다.');
+    S.banner('쌍둥이 기준석', 2);
+    S.music('boss');
+    G.bossBar = { ent: b };
+    await S.wait(1.2);
+    b.start();
+  },
+  async twins_dead(S, G) {
+    const f = G.flags;
+    f.boss_d5 = true; G.save();
+    for (const d of Object.values(G.room.doors)) d.open = true;
+    stopMusic(); S.jingle('victory');
+    G.bossBar = null;
+    G.spawnRewards(true, false);
+    await S.wait(2.4);
+    await S.say(null, '두 기준석이 무너져 내렸다.\n북쪽 벽 너머로 바람 소리가 난다.');
+    G.ink.setEmote('!', 1.4);
+    await S.say(null, '…산꼭대기로 이어지는 길이다.');
+  },
+
+  // ================= 3막: 잉크샘 요새, 마지막 =================
+  async d6_first(S, G) {
+    G.flags.d6_first = true;
+    await S.wait(0.4);
+    await S.say(null, '요새 안은 먹 냄새로 가득하다.\n바닥 틈마다 잉크샘의 먹이 배어 나온다.');
+    G.ink.setEmote('!', 1.4);
+    await S.say(null, '잉크의 몸빛이 한결 진해졌다.');
+  },
+  async final_intro(S, G) {
+    const b = G.boss;
+    await S.wait(0.6);
+    await S.say(null, '잉크샘.\n시커먼 먹이 끝없이 솟아오른다.');
+    await S.say('바스크', '…계약 없는 견습.\n결국 여기까지 왔군.');
+    await S.say('바스크', '지도에 없는 땅은 아무것도 아니다.\n이 샘도, 이 섬도, 그 까만 것도.');
+    S.sfx('roar'); G.shake(0.8, 3);
+    await S.say(null, '바스크가 샘의 먹을 붓에 찍어\n거대한 짐승을 그려 냈다!');
+    await S.say(null, '…먹으로 그린 다리다.\n바스크 허리춤에는 물병이 주렁주렁.');
+    S.banner('먹짐승', 2);
+    S.music('boss');
+    G.bossBar = { ent: b };
+    await S.wait(1.2);
+    b.start();
+  },
+  async final_phase2(S, G, b) {
+    await S.wait(0.8);
+    await S.say(null, '먹짐승이 샘 속으로 녹아내렸다.');
+    await S.say('바스크', '…그렇다면 내 손으로 하지.');
+    await S.say('바스크', '그 까만 것부터 지워 주마.\n물에 젖은 지도는 아무것도 아니니까.');
+    G.ink.setEmote('sweat', 2);
+    S.banner('감찰관 바스크', 2);
+    b.stage = 'bask'; b.state = 'move'; b.st = 0;
+  },
+  async final_dead(S, G) {
+    const f = G.flags;
+    f.boss_d6 = true; G.save();
+    for (const d of Object.values(G.room.doors)) d.open = true;
+    G.bossBar = null;
+    await S.wait(1.0);
+    await S.say('바스크', '…아직이다.');
+    await S.say('바스크', '등기함에 먼저 넣는 쪽이 이긴다.\n완성된 지도는 이미 내 손에 있다!');
+    await S.say(null, '바스크가 품에서 지도를 꺼내 들고\n북쪽 등기실로 달려갔다!');
+    await S.fade(1, 0.4);
+    G.enterRoom('d6:1:1,-1', 120, 150);
+    G.player.dir = 'up';
+    await S.fade(-1, 0.4);
+  },
+  async final_race(S, G) {
+    const reg = G.ents.find(e => e.constructor.name === 'Registry');
+    G.raceDone = null;
+    await S.wait(0.3);
+    S.music('boss');
+    const r = G.spawn(new Runner(24, 80, [[24, 22], [56, 22], [92, 26]], reg));
+    G.ink.setEmote('!', 1.2);
+    await S.say(null, '바스크가 서쪽으로 돌아간다!\n등기함 앞은 구덩이로 막혀 있다.');
+  },
+  async race_end(S, G, who) {
+    const f = G.flags, p = G.player, ink = G.ink;
+    f.race_done = true;
+    stopMusic();
+    const run = G.ents.find(e => e.constructor.name === 'Runner');
+    if (who === 'bask') {
+      await S.say('바스크', '등기한다! 빈칸의 섬,\n측량국 측량사 바스크 제출!');
+      S.sfx('slam');
+    } else {
+      await S.say(null, '솔이 먼저 등기함 앞에 섰다.');
+      if (run) await S.walk(run, 92, 26, 70);
+      await S.say('바스크', '비켜라! 이 지도면 끝난다!');
+      S.sfx('slam');
+    }
+    await S.say(null, '등기함이 바스크의 지도를 읽는다.\n…덜컹.');
+    await S.say('등기함', '"무효. 미완성 지도.\n북쪽 수로가 물에 잠겨 길이 끊김."');
+    await S.say('바스크', '…북쪽 수로? 이건 필사가가 가져온…\n…가짜 길?');
+    await S.say(null, '미라가 넘긴 지도였다.\n바스크가 그 자리에 주저앉았다.');
+    if (run) run.dead = true;
+    G.spawn(new Npc(92, 30, 'bask'));
+    await S.wait(0.6);
+    await S.say(null, '이제 진짜 지도를 넣을 차례다.\n…그런데 솔에게는 종이 한 장뿐이다.');
+    ink.scripted = true; ink.setEmote('!', 1.6); S.sfx('ink_squeak');
+    await S.walk(ink, 120, 46, 60);
+    await S.say(null, '잉크가 등기함 위 빈 종이로\n폴짝 뛰어올랐다.');
+    await S.say(null, '…늘 그렇게 자던 것처럼\n종이 위에 납작 엎드렸다.');
+    ink.flat = true; ink.mode = 'follow';
+    f.ink_map = true;
+    S.sfx('scribble'); G.shake(0.5, 1);
+    await S.wait(1.0);
+    G.topPage = 'final';
+    S.sfx('scribble');
+    await S.say(null, '먹이 종이 끝까지 번져 나간다.\n길, 숲, 늪, 절벽, 산…\n빈칸 없는 섬 지도가 되었다.');
+    await EVENTS.ending(S, G);
+  },
+  async ending(S, G) {
+    const f = G.flags;
+    await S.say('그레이', '…잘했다.');
+    const grey = G.spawn(new Npc(128, 190, 'grey'));
+    await S.walk(grey, 150, 120, 50);
+    await S.say(null, '선생님이 마을 사람들과 함께\n들어왔다. 할멈, 하로, 아이…\n미라도 있다.');
+    await S.say('그레이', '등대 불은 하로에게 맡겼다.\n…이제 소유자 칸이 남았다.');
+    await S.say('할멈', '지도에 실리면… 이름이 필요하겠구먼.');
+    await S.say('할멈', '좋다. 오늘 처음으로\n이름을 붙이자.');
+    f.names = true;
+    S.sfx('scribble');
+    await S.say(null, '위 화면 지도에 사람들이\n이름을 하나씩 적어 넣는다.');
+    await S.wait(3.2);
+    const c = await S.ask('그레이', '소유자 칸에는 누구 이름을 쓰겠느냐.', ['먹골 사람들', '솔', '잉크']);
+    if (c === 0) await S.say('할멈', '…우리 이름이라.\n고맙다, 꼬마 측량사.');
+    else if (c === 1) { await S.say('그레이', '…그것도 네 선택이다.'); await S.say(null, '솔은 잠깐 펜을 멈췄다가\n"먹골 사람들"이라고 고쳐 썼다.'); }
+    else { await S.say(null, '잉크가 종이 위에서 꼬물거렸다.\n…싫다는 것 같다.'); await S.say(null, '솔은 "먹골 사람들"이라고 썼다.'); }
+    f.owner = '먹골 사람들';
+    S.sfx('slam');
+    await S.say('등기함', '"등기 완료.\n빈칸의 섬 — 소유자: 먹골 사람들.\n봉인."');
+    await S.say('미라', '…이걸로 우리 배도 풀려나겠지.\n고마워, 솔. 그리고 미안해.');
+    await S.say(null, '안개가 걷히기 시작했다.');
+    f.ending_done = true;
+    G.save();
+    await S.fade(1, 1.2);
+    G.startCredits();
+  },
+  async registry_touch(S, G) {
+    await S.say(null, '봉인된 왕립 등기함.\n소유자 칸에 "먹골 사람들"이라고\n적혀 있다.');
+  },
+
+  // ================= 3막: 산 정상, 미라, 가짜 길 =================
+  async summit_first(S, G) {
+    G.flags.summit_seen = true;
+    await S.wait(0.5);
+    await S.say(null, '산꼭대기.\n섬 전체가 한눈에 내려다보인다.');
+    await S.say(null, '동쪽 아래 칼데라 안, 잉크샘 위에\n측량국 요새가 시커멓게 서 있다.');
+    G.ink.setEmote('…', 1.6);
+    await S.say(null, '한가운데 십자 표시가 새겨진\n돌이 하나 서 있다.');
+  },
+  async baseline(S, G) {
+    const f = G.flags, ink = G.ink, p = G.player;
+    if (f.fake_done) { await S.say(null, '옛 기준점이다.\n섬 지도는 여기서 시작해서\n여기서 끝난다.'); return; }
+    if (f.map_full) { await EVENTS.mira_summit(S, G); return; }
+    await S.say(null, '돌에 새겨진 십자 표시.\n선생님 지도의 기준점이다.');
+    ink.scripted = true; ink.setEmote('!', 1.2); S.sfx('ink_squeak');
+    const st = G.ents.find(e => e.constructor.name === 'BaseStone');
+    await S.walk(ink, st.x, st.y - 20, 80);
+    await S.say(null, '잉크가 기준점 위에 폴짝 올라앉았다.');
+    S.sfx('scribble'); G.shake(0.4, 1);
+    f.map_full = true;
+    await S.wait(1.2);
+    S.sfx('scribble');
+    await S.say(null, '위 화면 섬 지도가 저절로\n빈칸 없이 채워졌다.\n가 보지 않은 곳까지.');
+    await S.say(null, '…잉크는 정말로 이 섬의 지도다.');
+    await S.walk(ink, p.x - 12, p.y - 2, 80); ink.scripted = false;
+    G.save();
+    await EVENTS.mira_summit(S, G);
+  },
+  async mira_summit(S, G) {
+    const f = G.flags, p = G.player, ink = G.ink;
+    await S.wait(0.6);
+    await S.say('???', '솔…!');
+    const mira = G.spawn(new Npc(250, 125, 'mira'));
+    await S.walk(mira, p.x + 34, p.y, 50);
+    p.dir = 'right';
+    ink.fear = true;
+    await S.say('미라', '여기까지 왔구나.\n…다 알지? 네 지도, 내가 베꼈어.\n측량국에 넘기려고.');
+    const c = await S.ask('미라', '', ['왜요?', '…']);
+    if (c === 0) await S.say('미라', '우리 집 배가 측량국에 잡혀 있어.\n빚도 있고. 지도를 넘기면\n다 풀어 준다고 했어.');
+    else await S.say('미라', '…변명은 안 할게.\n우리 집 배하고 빚이 측량국에\n잡혀 있어.');
+    await S.say('미라', '바스크가 내일 아침 본대를 끌고\n잉크샘 요새로 들어가.\n내가 가져갈 네 새 지도를 보고.');
+    await S.say(null, '선생님은 틀린 지도를 퍼뜨려\n측량국을 속였다.');
+    await S.say(null, '…선생님처럼 해 보자.');
+    ink.fear = false; ink.setEmote('!', 1.4); S.sfx('ink_squeak');
+    await S.say('미라', '…가짜 길을 그려 주겠다고?\n본대를 엉뚱한 데로 보내자는 거구나.');
+    await S.say(null, '캠프에서 출발해 북쪽 수로로\n빠지는 길. 밀물이면 물에 잠기는 곳이다.\n요새 성문 근처는 지나지 않게.');
+    G.topPage = null;
+    await new Promise(res => { G.fakeMode = { tries: 0, guide: false, resolve: res }; });
+    await S.wait(0.4);
+    await S.say('미라', '…북쪽 수로. 밀물이면 다 잠기는 곳.\n그럴듯해.');
+    await S.say('미라', '알고 넘길게. 이번엔 알면서.');
+    await S.say('미라', '본대가 빠지면 성문엔 몇 명 안 남아.\n…솔, 조심해.');
+    f.fake_done = true; G.save();
+    await S.walk(mira, 260, p.y + 10, 55);
+    mira.dead = true;
+    await S.say(null, '미라는 가짜 길이 그려진 지도를\n품에 안고 동쪽으로 내려갔다.');
+  },
+  async army_gone(S, G) {
+    G.flags.army_gone_seen = true;
+    await S.wait(0.4);
+    await S.say(null, '성문 앞이 텅 비었다.\n멀리 북쪽에서 행군 소리가 들린다.');
+    G.ink.setEmote('!', 1.2);
+    await S.say(null, '…본대가 북쪽 수로로 갔다.');
+  },
+  async fortress_enter(S, G, door) {
+    await S.say(null, '잉크샘 요새.\n성문 틈으로 진한 먹 냄새가 흘러나온다.');
+    G.ink.setEmote('…', 1.6);
+    await S.say(null, '잉크가 솔 손등에 몸을 꼭 붙였다.');
+    G.warpTo(door.to, door.ax, door.ay);
   },
 
   // ================= 2막 후반: 등대곶, 등대, 선생님 =================
@@ -841,7 +1087,9 @@ export const TALK = {
       return;
     }
     if (f.slept) {
-      if (f.act2_done) {
+      if (f.boss_d5) {
+        await S.say('할멈', '산꼭대기에 다녀왔느냐.\n…얼굴을 보니 큰일을 앞뒀구나.');
+      } else if (f.act2_done) {
         await S.say('할멈', '그레이를 만났다고?\n…그래, 등대였구먼. 밤마다 깜빡이던 게.');
         await S.say('할멈', '중앙산은 마을 북쪽, 섬 한가운데다.\n길이 험하니 단단히 채비하거라.');
       } else if (f.camp_done) {
@@ -880,8 +1128,12 @@ export const TALK = {
     }
   },
   async grey(S, G) {
+    if (G.flags.ending_done) { await S.say('그레이', '아이들이 측량을 꽤 한다.\n…너만 하겠냐마는.'); return; }
     if (G.flags.act3_started) { await S.say('그레이', '등불은 내가 지킨다.\n너는 앞만 보고 가라.'); return; }
     await S.say('그레이', '중앙산 기준점이다.\n산길은 섬 한가운데로 나 있다.');
+  },
+  async soldier(S, G) {
+    await S.say('측량국 병사', '여긴 측량국 요새다.\n본대가 떠날 때까지 아무도 못 들어간다.');
   },
   async haro(S, G) {
     const f = G.flags;
