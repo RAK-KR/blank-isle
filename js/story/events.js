@@ -422,6 +422,14 @@ export const EVENTS = {
     await S.say(null, '후두둑— 비가 내리기 시작했다.');
     G.ink.setEmote('sweat', 1.6);
     await S.say(null, '잉크가 솔 머리 위로 뛰어올라\n모자 밑으로 쏙 숨어 버렸다.');
+    if (!G.flags.met_mira) {
+      // 1막에서 미라를 못 만났어도 2막 반전이 통하도록, 비 오는 길에 스쳐 만남
+      G.flags.met_mira = true;
+      await S.say(null, '머리에 보따리를 인 여자가\n빗속을 뛰어오다 멈춰 섰다.');
+      await S.say('미라', '어머, 대륙 사람이네요!\n저는 필사가 미라예요.\n저도 배가 부서져 눌러사는 처지고요.');
+      await S.say('미라', '지도 그리는 분이죠?\n비 그치면 우리 집에 들러요.\n마을 서쪽 동네예요!');
+      await S.say(null, '미라는 서쪽으로 뛰어갔다.');
+    }
     await S.say(null, '할멈 집에서 비를 피하자.');
   },
 
@@ -733,7 +741,7 @@ export const EVENTS = {
 
   // ================= 2막 후반: 등대곶, 등대, 선생님 =================
   async cape_wall(S, G) {
-    await S.say(null, '길을 먹 벽이 가로막고 있다.\n오솔길에서 본 것과 같은 먹이다.');
+    await S.say(null, G.flags.camp_done ? '길을 먹 벽이 가로막고 있다.\n오솔길에서 본 것과 같은 먹이다.' : '길을 먹 벽이 가로막고 있다.\n누군가 일부러 그어 놓은 먹이다.');
     if (!G.inv.eraser) await S.say(null, '이대로는 지나갈 수 없다.');
   },
   async lighthouse_enter(S, G, door) {
@@ -1078,8 +1086,11 @@ export const TALK = {
       await S.say('할멈', '배가 안개를 뚫고 들어왔다고?\n…그 까만 먹 녀석 덕분이로구나.');
       await S.say('할멈', '그레이? 1년 전에 왔던 측량사 말이냐.\n서쪽 숲의 옛 측량탑에 오래 머물렀지.\n그러다 어느 날 감쪽같이 사라졌어.');
       await S.say('할멈', '하나만 일러두마.\n여기선 장소에 이름을 붙이지 않는다.\n이름이 생기면, 지도에 실리니까.');
-      await S.say('할멈', '숲은 마을 서쪽이다.\n버섯돌이들이 많으니 조심하거라.');
-      return;
+      // 처음 만난 게 한참 뒤라면(시험을 끝낸 뒤) 숲 안내 대신 지금 할 이야기로 이어 감
+      if (!f.trial_done) {
+        await S.say('할멈', '숲은 마을 서쪽이다.\n버섯돌이들이 많으니 조심하거라.');
+        return;
+      }
     }
     if (f.raining) {
       const c = await S.ask('할멈', '비가 그칠 때까지 자고 가거라.', ['잔다', '괜찮아요']);
@@ -1174,6 +1185,15 @@ export const TALK = {
       return;
     }
     await S.say('어부', '외지 배가 안개를 뚫은 건 처음 봐.\n그 까만 녀석 덕분인가?');
+  },
+  async keeper(S, G) {
+    if (!G.flags.met_keeper) {
+      G.flags.met_keeper = true;
+      await S.say('산지기', '산은 섬 한가운데다.\n섬 사람도 함부로 안 올라간다.');
+    }
+    if (G.flags.boss_d4) await S.say('산지기', '등대에 불이 다시 켜졌다고?\n…할멈한테 먼저 말씀드려라.');
+    else if (G.inv.pen) await S.say('산지기', '등대에 사람이 있다는 소문이다.\n그 일이 먼저 아니냐?');
+    else await S.say('산지기', '할멈이 보낸 사람이라면 몰라도,\n지금은 들여보낼 수 없다.');
   },
   async villager(S) {
     await S.say('마을 사람', '북쪽 벼랑에 올라가면 낯선 깃발이 보여.\n측량국인가 뭔가 하는 사람들이래.\n섬을 재러 왔다나.');
