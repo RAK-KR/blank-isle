@@ -54,22 +54,25 @@ export class Player extends Ent {
         return;
       }
     }
-    if (G.busy || this.frozen) { this.moving = false; return; }
+    if (G.busy || this.frozen) { this.moving = false; this.queued = null; return; }
 
     // 칼 휘두르는 중
     if (this.swing > 0) {
       this.swing -= dt;
       this.swordHits(G);
       this.moving = false;
+      // 휘두르는 중에 누른 도구 버튼은 기억해 두었다가 휘두르기가 끝나면 씀 (디바이더 연달아 치기 등)
+      for (const b of ['b', 'c']) if (input.pressed(b)) this.queued = b;
       return;
     }
+    const queued = this.queued; this.queued = null;
     // 버튼
     if (input.pressed('a')) {
       if (G.tryInteract()) return;
       if (G.inv.sword) { this.swing = SWING; this.hitSet = new Set(); sfx('sword'); this.swordHits(G); return; }
     }
     for (const b of ['b', 'c']) {
-      if (!input.pressed(b)) continue;
+      if (!input.pressed(b) && queued !== b) continue;
       const it = G.inv.slots[b];
       if (it === 'rope' && !this.rope) { fireRope(G, this); return; }
       if (it === 'lamp') { useLamp(G, this); return; }

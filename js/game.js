@@ -322,11 +322,13 @@ export class Game {
       if (ex.to === 'scene:boat') this.event('leave_workshop');
       else this.warpTo(ex.to, ex.x, ex.y);
     }
-    if ((ch === 'U' || ch === 'V') && !p.onStairs) {
+    // 계단을 탄 뒤 방향키를 계속 누르고 있으면 도착한 층의 계단을 바로 다시 타던 것 방지: 손을 한 번 떼야 다시 탐
+    if (this.stairLock && !['up', 'down', 'left', 'right'].some(k => input.down(k))) this.stairLock = false;
+    if ((ch === 'U' || ch === 'V') && !p.onStairs && !this.stairLock) {
       const st = this.room.def.stairs || {};
       const to = ch === 'U' ? st.up : st.down;
       if (to) {
-        sfx('stairs');
+        sfx('stairs'); this.stairLock = true;
         const target = new Room(`${this.room.area}:${to}`, this.flags);
         let ax = 128, ay = 100;
         for (let r2 = 0; r2 < 11; r2++) for (let c2 = 0; c2 < 16; c2++) if (target.tile(c2, r2) === (ch === 'U' ? 'V' : 'U')) {
