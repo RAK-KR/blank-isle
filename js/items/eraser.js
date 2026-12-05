@@ -17,7 +17,7 @@ export function useEraser(G, p) {
     if (box[0] < r[2] && box[2] > r[0] && box[1] < r[3] && box[3] > r[1]) { e.erase(G); return; }
   }
   // 먹 벽
-  for (const dist of [10, 20]) {
+  for (const dist of G.flags.up_eraser ? [10, 20, 32] : [10, 20]) {
     const [ax, ay] = p.frontPoint(dist), tx = Math.floor(ax / 16), ty = Math.floor(ay / 16), inf = G.room.info(tx, ty);
     if (!inf) continue;
     if (inf.erase) { G.eraseWall(tx, ty, inf); return; }

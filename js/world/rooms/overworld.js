@@ -40,6 +40,8 @@ export const OVERWORLD = {
     ],
     objs: [
       { t: 'npc', id: 'fisher', tx: 6, ty: 7 },
+      { t: 'npc', id: 'dun', tx: 11, ty: 5 },
+      { t: 'sign', tx: 13, ty: 5, text: '대장간.\n(이름은 없다. 다들 둔네라고 부른다)' },
       { t: 'enemy', k: 'mush', tx: 4, ty: 2 },
       { t: 'enemy', k: 'mush', tx: 11, ty: 3 },
     ],

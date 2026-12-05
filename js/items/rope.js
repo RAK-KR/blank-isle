@@ -56,7 +56,7 @@ export function updateRope(G, p, dt) {
         if (inf.cut) { G.cutBush(tx, ty); }
         sfx('clink'); r.phase = 'back'; break;
       }
-      if (r.d >= ROPE_RANGE) { r.phase = 'back'; break; }
+      if (r.d >= ROPE_RANGE * (G.flags.up_rope ? 1.4 : 1)) { r.phase = 'back'; break; }
     }
   } else if (r.phase === 'tug') {
     // 팽팽하게 당기는 중: 갈고리는 판에 걸린 채, 솔은 못 움직임
