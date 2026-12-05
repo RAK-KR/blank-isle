@@ -117,7 +117,7 @@ export class Game {
       if ((o.unless && this.flags[o.unless]) || (o.if && !this.flags[o.if])) continue;
       const [x, y] = o.tx !== undefined ? at(o.tx, o.ty) : [o.x, o.y];
       switch (o.t) {
-        case 'npc': this.ents.push(new Npc(x, y, o.id)); break;
+        case 'npc': { const n = new Npc(x, y, o.id); if (o.wide) n.hw = o.wide; this.ents.push(n); break; }
         case 'sign': this.ents.push(new Sign(x, y, o.text)); break;
         case 'faint': this.ents.push(new Sign(x, y, o.text, 'faint')); break;
         case 'house': this.ents.push(Object.assign(new Decor(o.tx * 16, o.ty * 16 + 4, 'house-' + o.img), { layer: -1 })); break;
@@ -253,7 +253,7 @@ export class Game {
     if (this.trans) return this.updateTrans(dt);
     if (this.menu) return this.updateMenu(dt);
     if (this.dialog.active) { this.dialog.update(dt); }
-    else if (!this.busy && input.pressed('start') && this.inv.sword) { this.openMenu(); return; }
+    else if (!this.busy && !this.penMode && input.pressed('start') && this.inv.sword) { this.openMenu(); return; }   // 펜을 든 동안 메뉴키는 펜을 닫음
     if (this.scene) { this.scene.t += dt; return; }
 
     // 가짜 길 그리기 (3막): 위 화면에 그리고 Z로 넘김
@@ -537,6 +537,22 @@ export class Game {
       sfx('collapse'); this.shake(0.6, 3); this.debris(tx * 16 + 8, ty * 16 + 2, [1, 2], 14);
       p.hurt(this, 2, tx * 16 + 8, ty * 16 + 8);
       this.toast('들보가 내려앉았다! 길은 그대로 막혔다.');
+      return;
+    }
+    // 곶 길 먹 벽: 캠프 일을 끝내고 미라 쪽지를 보기 전에는 잉크가 막아섬 (2막 순서 건너뛰기 방지)
+    if (r.id === 'ow:7,5' && !f.mira_note_done) {
+      sfx('ink_squeak');
+      if (!f.ink_cape_block && this.ink && !this.ink.hidden) {
+        f.ink_cape_block = true;
+        this.run(async S => {
+          const ink = this.ink; ink.scripted = true;
+          await S.walk(ink, tx * 16 + 8, ty * 16 + 30, 120);
+          ink.setEmote('…', 2.2);
+          await S.say(null, '잉크가 벽 앞을 막아섰다.\n고개를 서쪽으로 돌린다.');
+          await S.say(null, '…먼저 들를 곳이 있다는 듯하다.\n붉은 절벽 위 오솔길 너머일까.');
+          await S.walk(ink, p.x - 12, p.y - 2, 100); ink.scripted = false;
+        });
+      } else this.toast('잉크가 벽 앞을 막아선다.');
       return;
     }
     r.setTile(tx, ty, r.dungeon || r.area === 'in' ? '_' : '.');

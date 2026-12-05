@@ -366,6 +366,8 @@ export const OVERWORLD = {
     ],
     objs: [
       { t: 'sign', tx: 9, ty: 9, text: '북쪽: 중앙산\n(섬 사람들은 그냥 "산"이라고 한다)' },
+      // 2막이 끝나기 전에는 산지기가 길을 막음 (등대보다 산을 먼저 가는 순서 건너뛰기 방지)
+      { t: 'npc', id: 'keeper', tx: 7.5, ty: 1, wide: 12, unless: 'act2_done' },
       { t: 'enemy', k: 'rocky', tx: 10, ty: 4 }, { t: 'enemy', k: 'mush', tx: 3, ty: 6 },
     ],
   },

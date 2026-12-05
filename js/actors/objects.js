@@ -135,7 +135,7 @@ export class Npc extends Ent {
   interact(G) { G.talk(this.id, this); return true; }
   update(G, dt) { this.t += dt; }
   draw(ctx) {
-    const img = NPC[this.id === 'villager' ? 'fisher' : this.id];
+    const img = NPC[this.id === 'villager' || this.id === 'keeper' ? 'fisher' : this.id];
     if (!img) return;
     const bob = Math.floor(this.t * 1.5) % 2;
     ctx.drawImage(img, Math.round(this.x - img.width / 2), Math.round(this.y - img.height + 1 - bob), img.width, img.height + bob);
