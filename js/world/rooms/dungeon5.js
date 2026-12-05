@@ -45,6 +45,7 @@ export const D5 = {
       map: [OPEN, '__X__X____X__X', OPEN, '_____zz_zz____', OPEN, OPEN, '__X________X__', OPEN, OPEN],
       objs: [
         { t: 'lampwrite', tx: 7, ty: 7, text: '"탑 꼭대기 바늘이 가리키던 곳.\n기준점은 그 위, 산꼭대기다. — G"', dim: '바닥에 무언가 새겨져 있다.\n어두워서 읽을 수 없다.' },
+        { t: 'lampwrite', tx: 9, ty: 2, text: '"두 돌은 내가 세운 기준이다.\n두 발로 함께 디뎌야 넘어간다. — G"', dim: '벽에 무언가 새겨져 있다.\n어두워서 읽을 수 없다.' },
         { t: 'enemy', k: 'rocky', tx: 4, ty: 5 }, { t: 'enemy', k: 'rocky', tx: 11, ty: 5 }, { t: 'enemy', k: 'bat', tx: 7, ty: 3 },
       ],
     },

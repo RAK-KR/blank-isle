@@ -335,7 +335,9 @@ export const EVENTS = {
     await S.wait(2.2);
     const c = new Chest(128 + 40, 70, 'd1_westmap', 'westmap');
     c.hidden = true; c.solid = false; G.spawn(c); c.reveal(G);
-    await S.say(null, '탑 꼭대기에 상자가 하나 남아 있다.');
+    G.ink.setEmote('!', 1.6);
+    await S.say(null, '흩어진 덩굴 밑동에\n먹으로 쓴 글자가 남아 있다. "G"');
+    await S.say(null, '…선생님 글씨다.\n탑 꼭대기에 상자가 하나 남아 있다.');
   },
 
   async trial_end(S, G) {
@@ -496,7 +498,7 @@ export const EVENTS = {
     await S.wait(2.4);
     await S.say(null, '목판 거인이 조각조각 흩어졌다.\n부서진 판 뒷면에 무언가 새겨져 있다.');
     await S.say('목판 글씨', '"측량국 전진 캠프 — 북쪽 바닷가.\n사본은 감찰관 천막에."');
-    await S.say(null, '…선생님이 찍어 두려던 판일까.');
+    await S.say(null, '판 귀퉁이에 "G"가 새겨져 있다.\n…선생님이 숨겨 둔 판이었다.');
     const ink = G.ink, p = G.player;
     ink.scripted = true; ink.setEmote('!', 1.5); S.sfx('ink_squeak');
     await S.walk(ink, ink.x, ink.y - 30, 100);
@@ -542,7 +544,8 @@ export const EVENTS = {
     G.bossBar = null;
     G.spawnRewards(true, false);
     await S.wait(2.4);
-    await S.say(null, '두 기준석이 무너져 내렸다.\n북쪽 벽 너머로 바람 소리가 난다.');
+    await S.say(null, '두 기준석이 무너져 내렸다.\n깨진 밑동에 "G" 표시가 새겨져 있다.');
+    await S.say(null, '북쪽 벽 너머로 바람 소리가 난다.');
     G.ink.setEmote('!', 1.4);
     await S.say(null, '…산꼭대기로 이어지는 길이다.');
   },
@@ -561,6 +564,7 @@ export const EVENTS = {
     await S.say(null, '잉크샘.\n시커먼 먹이 끝없이 솟아오른다.');
     await S.say('바스크', '…계약 없는 견습.\n결국 여기까지 왔군.');
     await S.say('바스크', '지도에 없는 땅은 아무것도 아니다.\n이 샘도, 이 섬도, 그 까만 것도.');
+    await S.say('바스크', '그레이는 섬의 먹으로\n파수꾼을 세웠다지. 좋은 수다.\n…나도 그렇게 하지.');
     S.sfx('roar'); G.shake(0.8, 3);
     await S.say(null, '바스크가 샘의 먹을 붓에 찍어\n거대한 짐승을 그려 냈다!');
     await S.say(null, '…먹으로 그린 다리다.\n바스크 허리춤에는 물병이 주렁주렁.');
@@ -795,6 +799,9 @@ export const EVENTS = {
     await S.say('그레이', '솔.');
     await S.say(null, '선생님이다.\n1년 전보다 많이 야위었다.');
     await S.say('그레이', '그 녀석은 내가 그린 거다.\n등불을 지키라고.\n…미안하다. 많이 다쳤지.');
+    await S.say('그레이', '탑의 멧돼지, 서고의 여왕,\n인쇄소의 목판도 내가 깨웠다.\n섬의 먹으로.');
+    await S.say('그레이', '측량국이 내 단서에 손대지 못하게.\n줄과 등불과 지우개를 쥔 사람만\n넘어오도록 했다.');
+    await S.say('그레이', '…산의 기준석 둘도 마찬가지다.\n두 발로 함께 디딜 줄 알아야 한다.');
     ink.setEmote('!', 2); S.sfx('ink_squeak');
     await S.walk(ink, 128, 120, 80);
     await S.say(null, '잉크가 선생님 발치로 달려가\n빙빙 돌았다.');
@@ -1023,7 +1030,8 @@ export const EVENTS = {
     G.bossBar = null;
     G.spawnRewards(true, false);
     await S.wait(2.4);
-    await S.say(null, '여왕이 흩어진 자리에\n빈 책장만 수북이 쌓였다.');
+    await S.say(null, '여왕이 흩어진 자리에\n책장이 수북이 쌓였다.');
+    await S.say(null, '전부 선생님 글씨다. 귀퉁이마다 "G".\n…그런데 그려진 길이 다 다르다.');
     G.ink.setEmote('!', 2);
     await S.say(null, '잉크가 솔 소매를 잡아끈다.\n밖으로 나가자는 것 같다.');
   },

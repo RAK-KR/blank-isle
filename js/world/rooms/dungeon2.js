@@ -72,7 +72,8 @@ export const D2 = {
     '1:1,0': {
       name: '먹 다리 방', doors: { s: 'locked:B', n: 'boss', e: 'open' }, dark: true,
       map: ['PPPPPP__PPPPPP', 'PPPPPPiiiPPPPP', 'PPPPPPPPiPPPPP', 'PPPPPPPPiiiiPP', 'PPPPPPPPPPiii_', 'PPPPPPPPPPiPPP', 'PPPPiiiiiiiPPP', 'PPPPPPPiPPPPPP', 'PPPPPP__PPPPPP'],
-      objs: [{ t: 'enemy', k: 'bat', tx: 3, ty: 3 }],
+      objs: [{ t: 'enemy', k: 'bat', tx: 3, ty: 3 },
+        { t: 'lampwrite', tx: 8, ty: 1, text: '"여왕은 내 틀린 지도를 먹고 컸다.\n빛 앞에서만 모습을 드러낸다. — G"', dim: '바닥에 무언가 적혀 있다.\n어두워서 읽을 수 없다.' }],
     },
     '1:2,0': {
       name: '거미줄 방', doors: { w: 'open' },
