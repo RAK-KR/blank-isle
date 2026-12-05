@@ -1,13 +1,13 @@
 // 상자, 항아리, 미는 돌, 표지판, 주울 것, 장식들
 import { Ent, collides } from './entity.js';
-import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE, SWITCH, GATE, ARCHIVE, WOODBLOCK, LEVER, PRESSHOUSE, makePlate, TENT, DESKMAP, PAPERS, LIGHTHOUSE } from '../gfx/sprites.js';
+import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE, SWITCH, GATE, ARCHIVE, WOODBLOCK, LEVER, PRESSHOUSE, makePlate, TENT, DESKMAP, PAPERS, LIGHTHOUSE, FLOORPLATE, LEG, BASESTONE, FORTRESS, REGISTRY } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 import { sfx } from '../core/audio.js';
 
 const D = (ctx, img, x, y) => ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1));
 
 // ---------- 주울 것 ----------
-const PICK_IMG = { ink: 'ink', ink5: 'ink5', heart: 'heart', key: 'key', bigkey: 'bigkey', piece: 'piece', container: 'container', vine: 'vine', scale: 'scale', woodchip: 'woodchip', feather: 'feather' };
+const PICK_IMG = { ink: 'ink', ink5: 'ink5', heart: 'heart', key: 'key', bigkey: 'bigkey', piece: 'piece', container: 'container', vine: 'vine', scale: 'scale', woodchip: 'woodchip', feather: 'feather', stonebit: 'stonebit' };
 export class Pickup extends Ent {
   constructor(x, y, kind, opts = {}) {
     super(x, y);
@@ -27,7 +27,7 @@ export class Pickup extends Ent {
   draw(ctx, G) {
     if (this.life < 2 && Math.floor(this.t * 10) % 2) return;
     const img = ITEM[PICK_IMG[this.kind]];
-    const bob = this.kind === 'container' || this.kind === 'bigkey' || this.kind === 'piece' || this.kind === 'scale' || this.kind === 'woodchip' || this.kind === 'feather' ? Math.round(Math.sin(this.t * 3) * 1.5) : 0;
+    const bob = this.kind === 'container' || this.kind === 'bigkey' || this.kind === 'piece' || this.kind === 'scale' || this.kind === 'woodchip' || this.kind === 'feather' || this.kind === 'stonebit' ? Math.round(Math.sin(this.t * 3) * 1.5) : 0;
     D(ctx, img, this.x, this.y - this.z + bob);
   }
 }
@@ -295,4 +295,60 @@ export class MiraNote extends Ent {
   constructor(x, y) { super(x, y - 4); this.hw = 8; this.hh = 10; this.layer = 1; }
   interact(G) { G.event('mira_note'); return true; }
   draw(ctx) { ctx.fillStyle = SHADES[0]; ctx.fillRect(Math.round(this.x - 5), Math.round(this.y - 10), 10, 7); ctx.fillStyle = SHADES[3]; ctx.fillRect(Math.round(this.x - 4), Math.round(this.y - 9), 8, 5); ctx.fillStyle = SHADES[1]; ctx.fillRect(Math.round(this.x - 3), Math.round(this.y - 8), 6, 1); ctx.fillRect(Math.round(this.x - 3), Math.round(this.y - 6), 4, 1); }
+}
+
+// ---------- 3막: 기준점 동굴 ----------
+/** 바닥 발판: 솔이 밟으면 눌림, 떠나도 1초 동안 눌린 채. 같은 무리가 모두 눌리면 풀림 */
+export class FloorPlate extends Ent {
+  constructor(x, y, group) { super(x, y - 4); this.group = group; this.hw = 7; this.hh = 6; this.layer = -1; this.hold = 0; }
+  update(G, dt) {
+    if (G.flags[this.group]) { this.hold = 9; return; }
+    const p = G.player, on = Math.abs(p.x - this.x) < 8 && Math.abs(p.y - (this.y + 2)) < 8 && p.fall <= 0;
+    if (on) { if (this.hold <= 0) sfx('switch'); this.hold = 1.0; }
+    else if (this.hold > 0) { this.hold -= dt; if (this.hold <= 0) sfx('error'); }
+    const all = G.ents.filter(e => e instanceof FloorPlate && e.group === this.group);
+    if (all.every(e => e.hold > 0)) G.platesDone(this.group);
+  }
+  draw(ctx) { const img = this.hold > 0 ? FLOORPLATE.down : FLOORPLATE.up; ctx.drawImage(img, Math.round(this.x - 7), Math.round(this.y - 4)); if (this.hold > 0 && this.hold < 9) { ctx.fillStyle = SHADES[0]; ctx.fillRect(Math.round(this.x - 7), Math.round(this.y + 5), Math.round(14 * this.hold), 1); } }
+}
+/** 꽂아 둔 디바이더 다리 */
+export class Leg extends Ent {
+  constructor(x, y) { super(x, y); this.layer = -1; this.t = 0; }
+  update(G, dt) { this.t += dt; }
+  draw(ctx) { ctx.drawImage(LEG, Math.round(this.x - 1), Math.round(this.y - 8)); if (Math.floor(this.t * 3) % 2) { ctx.fillStyle = SHADES[1]; ctx.fillRect(Math.round(this.x - 4), Math.round(this.y), 9, 1); } }
+}
+/** 산꼭대기 기준점 */
+export class BaseStone extends Ent {
+  constructor(x, y) { super(x, y); this.solid = true; this.hw = 7; this.hh = 10; }
+  interact(G) { G.event('baseline'); return true; }
+  draw(ctx) { ctx.drawImage(BASESTONE, Math.round(this.x - 8), Math.round(this.y - 21)); }
+}
+/** 칼데라 요새 성문 (장식) */
+export class Fortress extends Ent {
+  constructor(x, y) { super(x, y); this.layer = -1; }
+  draw(ctx) { ctx.drawImage(FORTRESS, this.x, this.y); }
+}
+/** 왕립 등기함 */
+export class Registry extends Ent {
+  constructor(x, y) { super(x, y); this.solid = true; this.hw = 11; this.hh = 12; }
+  interact(G) { G.event('registry_touch'); return true; }
+  draw(ctx) { ctx.drawImage(REGISTRY, Math.round(this.x - 12), Math.round(this.y - 29)); }
+}
+/** 등기함으로 달려가는 바스크 (마지막 경주) */
+export class Runner extends Ent {
+  constructor(x, y, path, reg) { super(x, y); this.path = path; this.i = 0; this.reg = reg; this.t = 0; this.hw = 6; this.hh = 10; }
+  update(G, dt) {
+    this.t += dt;
+    if (G.raceDone || G.busy) return;
+    const p = G.player;
+    if (Math.hypot(p.x - this.reg.x, p.y - (this.reg.y + 10)) < 24) { G.raceDone = 'sol'; G.event('race_end', 'sol'); return; }
+    const w = this.path[this.i];
+    if (!w) { G.raceDone = 'bask'; G.event('race_end', 'bask'); return; }
+    const dx = w[0] - this.x, dy = w[1] - this.y, d = Math.hypot(dx, dy), s = 62 * dt;
+    if (d <= s) { this.x = w[0]; this.y = w[1]; this.i++; } else { this.x += dx / d * s; this.y += dy / d * s; }
+  }
+  draw(ctx) {
+    const b = NPC.bask, bob = Math.floor(this.t * 10) % 2;
+    ctx.drawImage(b, Math.round(this.x - b.width / 2), Math.round(this.y - b.height + 1 - bob));
+  }
 }

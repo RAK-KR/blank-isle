@@ -5,12 +5,14 @@ import { D1 } from './rooms/dungeon1.js';
 import { D2 } from './rooms/dungeon2.js';
 import { D3 } from './rooms/dungeon3.js';
 import { D4 } from './rooms/dungeon4.js';
+import { D5 } from './rooms/dungeon5.js';
+import { D6 } from './rooms/dungeon6.js';
 import { tileInfo } from './tiles.js';
 import { TILE, BIGTREE, SMALLTREE, BUSH, ROCK, POST, cv, DOOR_LOCK, DOOR_BOSS, FLAME } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 
 export const TS = 16, COLS = 16, ROWS = 11, RW = COLS * TS, RH = ROWS * TS;
-export const DUNGEONS = { d1: D1, d2: D2, d3: D3, d4: D4 };
+export const DUNGEONS = { d1: D1, d2: D2, d3: D3, d4: D4, d5: D5, d6: D6 };
 
 /** 방 id → { area, key, floor, gx, gy } */
 export function parseId(id) {
@@ -197,6 +199,7 @@ export class Room {
     const P = (s, px, py, w, h) => { x.fillStyle = SHADES[s]; x.fillRect(px, py, w, h); };
     const g = this.grid;
     const inside = this.dungeon || this.area === 'in' || this.area === 'pro';
+    const cave = this.dungeon && this.dungeon.style === 'cave';
     const later = [];
     for (let r = 0; r < ROWS; r++) for (let col = 0; col < COLS; col++) {
       const ch = g[r][col], inf = tileInfo(ch), X = col * TS, Y = r * TS;
@@ -216,9 +219,9 @@ export class Room {
         case 'bush': later.push(() => x.drawImage(BUSH, X, Y + 1)); break;
         case 'rock': later.push(() => x.drawImage(ROCK, X, Y + 2)); break;
         case 'post': if (inside) x.drawImage(TILE.floor[v % 2], X, Y); later.push(() => x.drawImage(POST, X + 4, Y)); break;
-        case 'floor': x.drawImage(TILE.floor[v % 2], X, Y); break;
+        case 'floor': x.drawImage(cave ? TILE.cavefloor[v % 2] : TILE.floor[v % 2], X, Y); break;
         case 'crack': x.drawImage(TILE.floor[0], X, Y); P(1, X + 3, Y + 5, 4, 1); P(1, X + 6, Y + 6, 1, 3); P(1, X + 9, Y + 9, 3, 1); P(1, X + 11, Y + 4, 1, 3); break;
-        case 'wall': x.drawImage(TILE.wall, X, Y); break;
+        case 'wall': x.drawImage(cave ? TILE.cavewall : TILE.wall, X, Y); break;
         case 'statue': x.drawImage(TILE.floor[0], X, Y); P(0, X + 1, Y + 1, 14, 15); P(2, X + 2, Y + 2, 12, 12); P(3, X + 2, Y + 2, 12, 2); P(1, X + 2, Y + 12, 12, 3); P(1, X + 12, Y + 4, 2, 8); P(0, X + 6, Y + 6, 4, 4); P(3, X + 7, Y + 7, 1, 1); break;
         case 'torch': x.drawImage(TILE.floor[0], X, Y); P(0, X + 5, Y + 6, 6, 10); P(1, X + 6, Y + 7, 4, 8); P(0, X + 3, Y + 4, 10, 3); P(2, X + 4, Y + 5, 8, 1); break;
         case 'pit': x.drawImage(TILE.pit, X, Y); if (r > 0 && tileInfo(g[r - 1][col]).pit) P(0, X, Y, 16, 2); break;
@@ -240,6 +243,8 @@ export class Room {
         case 'stakegap': x.drawImage(TILE.stakegap, X, Y); break;
         case 'crate': x.drawImage(TILE.crate, X, Y); break;
         case 'fogstep': x.drawImage(TILE.fogstep, X, Y); break;
+        case 'crumble': x.drawImage(TILE.crumble, X, Y); break;
+        case 'contwall': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.contwall, X, Y); break;
         case 'penbridge': x.drawImage(TILE.penbridge, X, Y); break;
         case 'penwall': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.penwall, X, Y); break;
         case 'window': x.drawImage(TILE.window, X, Y); break;

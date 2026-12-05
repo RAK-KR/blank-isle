@@ -60,6 +60,7 @@ export class Ink extends Ent {
   update(G, dt) {
     this.t += dt;
     if (this.emote) { this.emote.t -= dt; if (this.emote.t <= 0) this.emote = null; }
+    if (this.smear > 0) this.smear -= dt;
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 2 + Math.random() * 3;
     const p = G.player;
@@ -163,6 +164,7 @@ export class Ink extends Ent {
     const bob = this.mode === 'follow' ? Math.round(Math.sin(this.t * 4) * 1.5) : -Math.round(this.z);
     if (!(this.mode === 'follow' && this.ride)) { ctx.fillStyle = SHADES[1]; ctx.fillRect(Math.round(x - 3), Math.round(y), 6, 1); }
     const img = this.blink < 0 ? INK.blink : INK.a;
+    if (this.smear > 0 && Math.floor(this.t * 12) % 2) { ctx.globalAlpha = 0.5; ctx.drawImage(img, Math.round(x - 8), Math.round(y - 17 + bob)); ctx.drawImage(img, Math.round(x - 6), Math.round(y - 19 + bob)); ctx.globalAlpha = 1; }
     ctx.drawImage(img, Math.round(x - 7), Math.round(y - 18 + bob));
     this.drawEmote(ctx, x, y - 18 + bob);
   }

@@ -55,6 +55,10 @@ export const T = {
   'L': { draw: 'penbridge', mini: 1, pen: true },
   'M': { draw: 'penwall', mini: 0, solid: true, erase: true, pen: true },
   'y': { draw: 'window', mini: 0, solid: true },
+  // 기준점 동굴 (z: 밟으면 곧 무너지는 바닥)
+  'z': { draw: 'crumble', mini: 2, crumble: true },
+  // 잉크샘 요새 (N: 대륙 먹으로 그린 벽 — 지우개로 안 지워짐)
+  'N': { draw: 'contwall', mini: 0, solid: true, erase: true, cont: true },
   // 프롤로그 바다
   'S': { draw: 'sea', mini: 1, solid: true },
 };

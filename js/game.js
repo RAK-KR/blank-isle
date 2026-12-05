@@ -15,17 +15,29 @@ import { Queen } from './actors/boss_queen.js';
 import { Giant } from './actors/boss_giant.js';
 import { Guard, Cans } from './actors/guard.js';
 import { GreyWing } from './actors/boss_wing.js';
+import { Twins } from './actors/boss_twins.js';
+import { FinalBoss } from './actors/boss_final.js';
 import { drawDark } from './world/light.js';
 import { BAYER } from './world/bayer.js';
 import { LAMP_R } from './items/lamp.js';
-import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, DoorVine, InkSwitch, Gate, WoodBlock, Plate, Lever, MiraSign, SmudgeSign, CopyMap, Papers, MiraNote } from './actors/objects.js';
-import { overlap, moveBox } from './actors/entity.js';
+import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, DoorVine, InkSwitch, Gate, WoodBlock, Plate, Lever, MiraSign, SmudgeSign, CopyMap, Papers, MiraNote, FloorPlate, Leg, BaseStone, Fortress, Registry } from './actors/objects.js';
+import { overlap, moveBox, collides } from './actors/entity.js';
 import { Dialog } from './story/dialog.js';
 import { EVENTS, TALK, ITEM_INFO } from './story/events.js';
-import { drawTop, memoData, loadMemos, toast as topToast, resetViewFloor, clearAllMemos, memoSnapshot, addInkMark } from './map/topscreen.js';
+import { drawTop, memoData, loadMemos, toast as topToast, resetViewFloor, clearAllMemos, memoSnapshot, addInkMark, judgeFake, clearFake, fakeGuideDraw, fakeSnapshot } from './map/topscreen.js';
 import { ITEM, HERO, TILE } from './gfx/sprites.js';
 
 const OY = 16; // 방이 그려지는 아래 화면 y 시작 (위 16px = 상태 표시줄)
+const CRED_SLIDES = [
+  { text: '안개가 걷힌 아침.\n섬 지도 이름 칸에\n처음으로 이름이 적혔다.' },
+  { text: '측량국 함대는 돌아갔다.\n봉인된 등기함은\n아무도 고칠 수 없으니까.' },
+  { text: '미라네 배는 풀려났다.\n미라는 섬에 남아\n필사방을 다시 열었다.' },
+  { text: '선생님은 마을에 머물며\n아이들에게 측량을\n가르치기 시작했다.' },
+  { chart: true, text: '얼마 뒤 대륙에서 새로 찍은\n바다 지도에서 빈칸이 사라졌다.' },
+  { chart: true, drop: true, text: '…섬 모서리, 작은 먹 방울\n하나가 깜빡였다.' },
+  { end: true },
+];
+const CRED_LEN = 6 * 6 + 2;
 
 function newInv() {
   return { hp: 6, maxHp: 6, ink: 0, sword: false, rope: false, slots: { b: null, c: null }, keys: {}, bigkeys: {}, maps: {}, pieces: 0, westMap: false, potion: 0, vine: 0, lamp: false, inkcmd: false, scale: 0, eraser: false, wood: 0 };
@@ -97,7 +109,7 @@ export class Game {
 
   spawnRoom() {
     const r = this.room, d = r.def;
-    this.leverBusy = false; this.graceT = 1.5; this.penTiles = []; this.penMode = null; this.windT = 0;
+    this.leverBusy = false; this.graceT = 1.5; this.penTiles = []; this.penMode = null; this.windT = 0; this.leg = null; this.crumbles = new Map();
     this.ents = []; this.barriers = []; this.doors = []; this.zones = []; this.bossBar = null; this.fogLevel = 0; this.barrierSaid = false; this.torchSeq = []; this.torchResetting = false;
     clearFx('room');
     const at = (tx, ty) => [tx * 16 + 8, ty * 16 + 15];
@@ -127,6 +139,10 @@ export class Game {
         case 'lighthouse': this.ents.push(Object.assign(new Decor(o.x, o.y, 'lighthouse'), { layer: -1 })); break;
         case 'tent': case 'tentbig': this.ents.push(Object.assign(new Decor(o.x, o.y, o.t), { layer: -1 })); break;
         case 'guard': this.ents.push(new Guard(x, y, o)); break;
+        case 'fplate': this.ents.push(new FloorPlate(x, y, o.group)); break;
+        case 'baseline': this.ents.push(new BaseStone(x, y)); break;
+        case 'fortress': this.ents.push(new Fortress(o.x, o.y)); break;
+        case 'registry': this.ents.push(new Registry(x, y)); break;
         case 'cans': this.ents.push(new Cans(x, y)); break;
         case 'smudge': this.ents.push(new SmudgeSign(x, y, o.text)); break;
         case 'copymap': this.ents.push(new CopyMap(x, y)); break;
@@ -154,7 +170,7 @@ export class Game {
     }
     this.boss = null;
     if (d.boss && !this.flags['boss_' + r.area]) {
-      this.boss = d.boss === 'boar' ? new Boar(128, 96) : d.boss === 'queen' ? new Queen(128, 70) : d.boss === 'wing' ? new GreyWing(128, 70) : new Giant(128, 80);
+      this.boss = d.boss === 'boar' ? new Boar(128, 96) : d.boss === 'queen' ? new Queen(128, 70) : d.boss === 'wing' ? new GreyWing(128, 70) : d.boss === 'twins' ? new Twins() : d.boss === 'final' ? new FinalBoss() : new Giant(128, 80);
       this.ents.push(this.boss);
     }
     if (d.rewards && this.flags['boss_' + r.area]) this.spawnRewards(false, true);
@@ -198,6 +214,11 @@ export class Game {
       : r.id === 'd4:3:1,-1' && f.boss_d4 && !f.act2_done ? 'grey_again'
       : r.area === 'd4' && !f.d4_first ? 'd4_first'
       : r.def.fogCycle && r.area === 'd4' && !f.d4_fog_seen ? 'd4_fog'
+      : r.area === 'd5' && !f.d5_first ? 'd5_first'
+      : r.id === 'd6:1:1,-1' && f.boss_d6 && !f.race_done ? 'final_race'
+      : r.area === 'd6' && !f.d6_first ? 'd6_first'
+      : r.id === 'ow:4,2' && !f.summit_seen ? 'summit_first'
+      : r.id === 'ow:5,2' && f.fake_done && !f.army_gone_seen ? 'army_gone'
       : r.id === 'ow:1,1' && !f.north_coast_seen ? 'north_coast'
       : r.id === 'ow:2,1' && !f.camp_first ? 'camp_first'
       : r.id === 'ow:4,1' && f.camp_escaped && !f.met_haro ? 'haro_meet'
@@ -219,6 +240,7 @@ export class Game {
     if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; }
 
     if (this.mode === 'title') return this.updateTitle(dt);
+    if (this.mode === 'credits') return this.updateCredits(dt);
     if (this.mode === 'gameover') return this.updateGameOver(dt);
     updateFx(dt);
     if (this.fadeTo) {
@@ -234,6 +256,8 @@ export class Game {
     else if (!this.busy && input.pressed('start') && this.inv.sword) { this.openMenu(); return; }
     if (this.scene) { this.scene.t += dt; return; }
 
+    // 가짜 길 그리기 (3막): 위 화면에 그리고 Z로 넘김
+    if (this.fakeMode && !this.dialog.active) { this.updateFake(); return; }
     // 잉크 펜: 위 화면에 직선을 긋는 동안은 멈춤 (보스 방에서는 느려짐)
     if (this.penMode) {
       this.updatePen(dt);
@@ -244,6 +268,7 @@ export class Game {
     const p = this.player;
     if (!this.penMode) p.update(this, dt);
     this.updateWind(dt);
+    this.updateCrumble(dt);
     if (this.ink) this.ink.update(this, dt);
     for (const e of this.ents) if (!e.dead) e.update(this, dt);
     this.ents = this.ents.filter(e => !e.dead);
@@ -325,6 +350,8 @@ export class Game {
     if (!dir) return;
     const r = this.room;
     if (r.dungeon && dir === 's' && r.def.doors.s === 'exit') { const ex = r.def.exit; this.warpTo(ex.to, ex.x, ex.y); return; }
+    const ee = r.def.edgeExits && r.def.edgeExits[dir];
+    if (ee && (!r.doors[dir] || r.doors[dir].open)) { this.warpTo(ee.to, ee.x, ee.y); return; }
     const nid = neighborId(r, dir);
     if (!nid) { p.x = Math.max(2, Math.min(RW - 2, p.x)); p.y = Math.max(p.hh + 1, Math.min(RH - 1, p.y)); return; }
     this.startScroll(dir, nid);
@@ -487,6 +514,12 @@ export class Game {
   eraseWall(tx, ty, inf) {
     const r = this.room, f = this.flags, p = this.player;
     if (inf.pen) { this.penRemove(tx, ty); sfx('erase'); return; }
+    if (inf.cont) {   // 대륙 먹: 번지기만 하고 안 지워짐
+      sfx('erase'); this.debris(tx * 16 + 8, ty * 16 + 8, [1], 4);
+      if (this.ink && !this.ink.hidden) this.ink.setEmote('?', 1);
+      if (!f.cont_said) { f.cont_said = true; this.toast('대륙 먹이라 번지기만 한다.'); }
+      return;
+    }
     if (inf.support) {
       // 들보를 받친 기둥: 처음엔 잉크가 막아섬
       if (!f.ink_beam_block && this.ink && !this.ink.hidden) {
@@ -575,6 +608,65 @@ export class Game {
     return !(this.room.def.windows || []).includes(tx);
   }
 
+  // ---------- 가짜 길 ----------
+  updateFake() {
+    const m = this.fakeMode;
+    if (input.pressed('b') || input.pressed('c')) { clearFake(); sfx('page'); input.eatAll(); return; }
+    if (!input.pressed('a')) return;
+    input.eatAll();
+    let r = judgeFake();
+    if (r !== 'ok' && m.guide) { clearFake(); fakeGuideDraw(); r = 'ok'; }     // 잉크가 그려 준 길을 그대로 넘김
+    if (r === 'ok') { sfx('unlock'); this.flags.fake_memo = fakeSnapshot(); const res = m.resolve; this.fakeMode = null; res(); return; }
+    m.tries++; sfx('error');
+    this.toast({ empty: '아직 아무것도 그리지 않았다.', start: '길은 캠프(동그라미)에서 시작해야 한다.', goal: '북쪽 수로까지 이어지지 않았다.', gate: '진짜 길(요새 성문) 가까이를 지난다!' }[r]);
+    if (m.tries >= 3 && !m.guide) {
+      m.guide = true;
+      if (this.ink) this.ink.setEmote('!', 1.5);
+      this.timers.push({ t: 1.2, f: () => this.toast('잉크가 연하게 길을 그려 주었다.') });
+    }
+  }
+
+  // ---------- 기준점 동굴: 무너지는 바닥, 발판, 디바이더 ----------
+  updateCrumble(dt) {
+    const p = this.player, r = this.room;
+    if (p.fall <= 0 && !this.busy) {
+      for (const [ox, oy] of [[-4, -3], [4, -3], [-4, -1], [4, -1]]) {
+        const tx = Math.floor((p.x + ox) / 16), ty = Math.floor((p.y + oy) / 16), k = tx + ',' + ty;
+        if (r.tile(tx, ty) === 'z' && !this.crumbles.has(k)) { this.crumbles.set(k, 0.55); sfx('push'); }
+      }
+    }
+    for (const [k, t] of this.crumbles) {
+      if (t <= 0) continue;
+      const nt = t - dt; this.crumbles.set(k, nt);
+      if (nt <= 0) { const [tx, ty] = k.split(',').map(Number); if (r.tile(tx, ty) === 'z') { r.setTile(tx, ty, 'P'); this.debris(tx * 16 + 8, ty * 16 + 8, [1, 2], 6); } }
+    }
+  }
+  platesDone(group) {
+    if (this.flags[group]) return;
+    this.flags[group] = true; sfx('unlock');
+    for (const c of this.ents) if (c instanceof Chest && c.sw === group && c.hidden) this.timers.push({ t: 0.5, f: () => c.reveal(this) });
+    this.toast('두 발판이 함께 눌렸다!');
+  }
+  useDivider() {
+    if (!this.inv.divider) return;
+    const p = this.player;
+    if (!this.leg) {
+      const inf = this.room.info(Math.floor(p.x / 16), Math.floor((p.y - 3) / 16));
+      if (!inf || inf.pit || inf.crumble) { sfx('error'); this.toast('여기에는 다리를 꽂을 수 없다.'); return; }
+      this.leg = this.spawn(new Leg(p.x, p.y)); sfx('hook');
+      if (!this.flags.leg_said) { this.flags.leg_said = true; this.toast('다리를 꽂았다. 다시 누르면 돌아온다.'); }
+      return;
+    }
+    const L = this.leg;
+    // 꽂아 둔 자리가 그 사이 막혔으면(펜 벽, 옮겨 온 돌기둥) 못 돌아감
+    if (collides(this, p, L.x, L.y, { ignore: o => o === L || o.pickup })) { sfx('error'); this.toast('다리 자리가 막혀서 돌아갈 수 없다.'); return; }
+    this.leg = null; L.dead = true;
+    this.poof(p.x, p.y - 4); sfx('stairs');
+    p.x = L.x; p.y = L.y; p.rope = null; p.ropeLock = false; p.kb = 0; p.iframes = Math.max(p.iframes || 0, 0.3);
+    if (this.ink && !this.ink.hidden) { this.ink.reset(); this.ink.x = p.x - 10; this.ink.y = p.y - 2; }
+    this.poof(p.x, p.y - 4);
+  }
+
   // ---------- 잉크 펜 ----------
   usePen() {
     if (!this.inv.pen || this.penMode) return;
@@ -607,7 +699,7 @@ export class Game {
     const occupied = (tx, ty) => {
       const box = [tx * 16 + 1, ty * 16 + 1, tx * 16 + 15, ty * 16 + 15];
       if (overlap(box, this.player.rect())) return true;
-      return this.ents.some(e => !e.dead && (e.solid || e.enemy || e instanceof Pickup || e.interact) && !e.boss && overlap(box, e.rect()));
+      return this.ents.some(e => !e.dead && (e.solid || e.enemy || e instanceof Pickup || e instanceof Leg || e.interact) && !e.boss && overlap(box, e.rect()));
     };
     for (const [tx, ty] of this.penLine(x0, y0, x1, y1)) {
       if (made.length >= (this.inv.penMax || 5)) break;
@@ -698,6 +790,7 @@ export class Game {
       case 'scale': this.giveItem('scale'); break;
       case 'woodchip': this.giveItem('woodchip'); break;
       case 'feather': this.giveItem('feather'); break;
+      case 'stonebit': this.giveItem('stonebit'); break;
     }
   }
 
@@ -780,6 +873,8 @@ export class Game {
     this.inv.hp -= 1; sfx('hurt');
     if (this.inv.hp <= 0) { this.inv.hp = 0; this.gameOver(); return; }
     const e = this.entry;
+    // 무너진 바닥이 있는 방은 처음 모습으로 (건널 길이 사라져 갇히지 않게)
+    if ([...this.crumbles.values()].some(t => t <= 0)) { this.enterRoom(e.room, e.x, e.y); this.player.iframes = 1; return; }
     this.player.x = e.x; this.player.y = e.y; this.player.iframes = 1;
   }
   gameOver() {
@@ -797,6 +892,39 @@ export class Game {
   }
 
   // ================== 제목 화면 ==================
+  // ---------- 엔딩 크레딧 ----------
+  startCredits() {
+    this.entry = { room: 'ow:4,6', x: 104, y: 90 };     // 끝난 뒤 이어하면 마을에서
+    this.save();
+    this.mode = 'credits'; this.credT = 0; this.fade = 0; this.fadeTo = null; this.busy = false;
+    playMusic('ending');
+  }
+  updateCredits(dt) {
+    this.credT += dt * (input.down('a') ? 3 : 1);
+    if (this.credT > CRED_LEN && input.pressed('a')) { this.mode = 'title'; this.titleSel = 0; this.titleConfirm = false; stopMusic(); sfx('menu'); }
+  }
+  drawCredits(ctx) {
+    ctx.fillStyle = SHADES[0]; ctx.fillRect(0, 0, W, H);
+    const t = this.credT, i = Math.min(CRED_SLIDES.length - 1, Math.floor(t / 6)), k = t - i * 6;
+    const sl = CRED_SLIDES[i];
+    if (sl.chart) {
+      ctx.fillStyle = SHADES[2]; ctx.fillRect(16, 16, 224, 112);
+      ctx.fillStyle = SHADES[1]; for (let x = 16; x < 240; x += 16) ctx.fillRect(x, 16, 1, 112); for (let y = 16; y < 128; y += 16) ctx.fillRect(16, y, 224, 1);
+      ctx.fillStyle = SHADES[3]; for (let y = 16; y < 128; y++) ctx.fillRect(16, y, 30 + Math.round(Math.sin(y * 0.1) * 6), 1);
+      // 빈칸이던 자리에 섬이 그려져 있음
+      ctx.fillStyle = SHADES[3]; ctx.fillRect(150, 56, 56, 40); ctx.fillStyle = SHADES[0];
+      for (const [x, y, w, h] of [[156, 62, 20, 8], [164, 70, 34, 10], [158, 80, 30, 8], [170, 88, 14, 4]]) ctx.fillRect(x, y, w, h);
+      if (sl.drop && Math.floor(t * 2) % 2) { ctx.fillStyle = SHADES[0]; ctx.fillRect(202, 92, 3, 3); }
+    }
+    if (sl.end) {
+      text(ctx, '끝', 128, 70, 3, FONT, 'center');
+      if (t > CRED_LEN && Math.floor(t * 2) % 2) text(ctx, 'Z 버튼: 제목으로', 128, 120, 2, FONT_S, 'center');
+      return;
+    }
+    const a = Math.min(1, k / 0.8, (6 - k) / 0.8);
+    const lines = sl.text.split('\n');
+    lines.forEach((ln, j) => text(ctx, ln, 128, (sl.chart ? 140 : 80) + j * 16, a > 0.5 ? 3 : 2, FONT, 'center'));
+  }
   updateTitle(dt) {
     this.titleT += dt;
     const opts = this.titleOptions();
@@ -825,6 +953,7 @@ export class Game {
     if (this.inv.lamp) items.push({ id: 'lamp', name: '등불', img: ITEM.lamp, desc: '어둠을 밝힌다. 횃불 켜기, 거미줄 태우기.' });
     if (this.inv.eraser) items.push({ id: 'eraser', name: '지우개', img: ITEM.eraser, desc: '먹으로 그린 벽과 먹 괴물을 지운다.' });
     if (this.inv.pen) items.push({ id: 'pen', name: '잉크 펜', img: ITEM.pen, desc: '위 화면에 줄을 그어 다리와 벽을 만든다.' });
+    if (this.inv.divider) items.push({ id: 'divider', name: '디바이더', img: ITEM.divider, desc: '다리를 꽂고, 다시 누르면 돌아온다.' });
     items.push({ id: 'sound', name: isMuted() ? '소리 켜기' : '소리 끄기' });
     items.push({ id: 'title', name: '저장하고 제목으로' });
     items.push({ id: 'close', name: '닫기' });
@@ -875,6 +1004,7 @@ export class Game {
     const ctx = bot;
     ctx.fillStyle = SHADES[3]; ctx.fillRect(0, 0, W, H);
     if (this.mode === 'title') { this.drawTitle(ctx); gbify(ctx); drawTop(1 / 60); return; }
+    if (this.mode === 'credits') { this.drawCredits(ctx); gbify(ctx); drawTop(1 / 60); gbify(top); return; }
     let sx = 0, sy = 0;
     if (this.shakeT > 0) { sx = Math.round((Math.random() - 0.5) * 2 * this.shakeA); sy = Math.round((Math.random() - 0.5) * 2 * this.shakeA); }
     if (this.scene) { this.scene.draw(ctx, this); drawFx(ctx, 'front', 0, OY); if (this.scene.fog) drawFog(ctx, this.t, this.scene.fog, OY); }
@@ -890,6 +1020,7 @@ export class Game {
       if (this.inv.lamp) this.room.drawBridges(ctx, 0, 0, this.player.x, this.player.y - 6, LAMP_R - 4);
       if (this.fogThick) for (let r = 0; r < 11; r++) for (let c = 0; c < 16; c++) if (this.room.tile(c, r) === 'v') ctx.drawImage(TILE.fogsolid, c * 16, r * 16);
       if (this.gust) this.drawGust(ctx);
+      if (this.fakeMode) { ctx.restore(); ctx.save(); box(ctx, 8, OY + 114, 240, 58, 3, 0); text(ctx, '위 화면에 캠프에서 북쪽 수로까지', 128, OY + 120, 0, FONT, 'center'); text(ctx, '가짜 길을 그려 주세요.', 128, OY + 135, 0, FONT, 'center'); text(ctx, 'Z: 다 그렸다   X: 다시 그리기', 128, OY + 152, 0, FONT_S, 'center'); ctx.translate(sx, OY + sy); }
       for (const e of list) e.draw(ctx, this);
       ctx.restore();
       drawFx(ctx, 'front', sx, OY + sy);
@@ -976,6 +1107,7 @@ export class Game {
       if (it === 'inkcmd') ctx.drawImage(ITEM.inkcmd, x + 10, 3);
       if (it === 'eraser') ctx.drawImage(ITEM.eraser, x + 10, 4);
       if (it === 'pen') ctx.drawImage(ITEM.pen, x + 11, 3);
+      if (it === 'divider') ctx.drawImage(ITEM.divider, x + 11, 2);
     }
   }
   drawBanner(ctx) {

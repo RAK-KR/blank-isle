@@ -76,6 +76,7 @@ export class Player extends Ent {
       if (it === 'eraser') { if (!(this.eraseT > 0)) useEraser(G, this); return; }
       if (it === 'inkcmd') { if (G.ink) G.ink.command(G); return; }
       if (it === 'pen') { G.usePen(); return; }
+      if (it === 'divider') { G.useDivider(); return; }
       if (!it) G.toast('비어 있는 칸이다. 메뉴(Enter)에서 도구를 고르자.');
     }
     if (this.ropeLock) { this.moving = false; return; }

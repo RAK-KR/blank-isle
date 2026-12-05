@@ -1,6 +1,6 @@
 // 필드·던전 적
 import { Ent, moveBox, DIRS } from './entity.js';
-import { MUSH, BIGMUSH, ROCKY, BEETLE, BAT, STAR, FROG, SPIDER, PAGE, CRAB, SLIME, BIGSLIME, JELLY, JELLYQ } from '../gfx/sprites.js';
+import { MUSH, BIGMUSH, ROCKY, BEETLE, BAT, STAR, FROG, SPIDER, PAGE, CRAB, SLIME, BIGSLIME, JELLY, JELLYQ, BIGROCK } from '../gfx/sprites.js';
 import { sfx } from '../core/audio.js';
 
 const D = (ctx, img, x, y) => ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1));
@@ -309,4 +309,22 @@ export class JellyQueen extends Enemy {
   sprite() { return JELLYQ[Math.floor(this.t * 2) % 2]; }
 }
 
-export const ENEMY_KINDS = { mush: Mush, bigmush: BigMush, rocky: Rocky, beetle: Beetle, bat: Bat, frog: Frog, spider: Spider, crab: Crab, slime: Slime, bigslime: BigSlime, jelly: Jelly, jellyq: JellyQueen };
+/** 몽돌이 대왕 (중간 보스): 웅크렸다가 크게 굴러 옴. 벽에 부딪히면 잠깐 어지러움 */
+export class BigRock extends Enemy {
+  constructor(x, y) { super(x, y); this.hp = 10; this.maxHp = 10; this.hw = 13; this.hh = 20; this.contact = 2; this.weight = 5; this.dropTable = 'big'; this.st = 1.2; this.mode = 'wait'; this.vx = 0; this.vy = 0; }
+  update(G, dt) {
+    if (this.baseUpdate(G, dt)) return;
+    this.st -= dt;
+    if (this.mode === 'wait' && this.st <= 0) {
+      const p = G.player, dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy) || 1, sp = this.hp > 5 ? 95 : 125;
+      this.vx = dx / d * sp; this.vy = dy / d * sp; this.mode = 'roll'; this.st = 1.4; sfx('push');
+    } else if (this.mode === 'roll') {
+      const h = moveBox(G, this, this.vx * dt, this.vy * dt, this.moveOpts);
+      if (h.hitX || h.hitY || this.st <= 0) { if (h.hitX || h.hitY) { sfx('slam'); G.shake(0.2, 1); this.stun = 0.9; } this.mode = 'wait'; this.st = 0.9; }
+    }
+  }
+  roped(G) { sfx('clink'); return 'bounce'; }
+  sprite() { return BIGROCK[this.mode === 'roll' ? Math.floor(this.t * 8) % 2 : 0]; }
+}
+
+export const ENEMY_KINDS = { mush: Mush, bigmush: BigMush, rocky: Rocky, beetle: Beetle, bat: Bat, frog: Frog, spider: Spider, crab: Crab, slime: Slime, bigslime: BigSlime, jelly: Jelly, jellyq: JellyQueen, bigrock: BigRock };

@@ -3,7 +3,7 @@
 // 던전 지도: 층마다 방 상자. 메모는 보기(view)마다 따로 저장.
 import { top, topCanvas, toCanvas, W } from '../core/screens.js';
 import { SHADES } from '../core/palette.js';
-import { text, FONT_S, FONT, box } from '../core/text.js';
+import { text, FONT_S, FONT, box, width as textW } from '../core/text.js';
 import { OVERWORLD, OW_W, OW_H, DUNGEONS, roomDef, parseId, miniShade } from '../world/world.js';
 import { sfx } from '../core/audio.js';
 import { ITEM } from '../gfx/sprites.js';
@@ -27,6 +27,8 @@ export function currentView() {
   if (G.topPage === 'chart') return 'pro';   // 지도책이 다른 쪽으로 펼쳐져 있음
   if (G.topPage === 'copy') return 'copy';   // 측량국 천막의 사본
   if (G.penMode) return 'pen';
+  if (G.fakeMode) return 'fake';
+  if (G.topPage === 'final' || G.mode === 'credits') return 'ow';
   if (r.dungeon) return `${r.area}:${viewFloor ?? r.p.floor}`;
   if (r.area === 'pro') return 'pro';
   return 'ow';
@@ -264,10 +266,13 @@ export function drawTop(dt) {
   ctx.fillStyle = SHADES[3]; ctx.fillRect(0, 0, W, 192);
   const view = currentView();
   if (G.mode === 'title') { drawTitleTop(ctx); return; }
+  if (G.mode === 'credits') { drawIsland(ctx, true); drawNames(ctx); drawInkMarks(ctx, 'ow'); ctx.drawImage(memoFor('ow'), 0, MAP_Y); drawCreditRoll(ctx); return; }
   if (G.room.area === 'pro' || G.room.area === 'scene' || G.topPage === 'chart') drawChart(ctx);
-  else if (G.room.dungeon) drawDungeon(ctx);
+  else if (G.room.dungeon && G.topPage !== 'final') drawDungeon(ctx);
   else drawIsland(ctx);
   if (view === 'copy') drawCopy(ctx);
+  if (G.topPage === 'final') drawNames(ctx);
+  if (view === 'fake') drawFake(ctx);
   if (view === 'pen') { drawPen(ctx); return; }
   // 숨은 글씨: 다 드러난 것은 그대로, 아니면 문지른 자리만
   for (const h of hiddenTexts(view)) {
@@ -286,7 +291,7 @@ export function drawTop(dt) {
   }
   // 머리줄
   ctx.fillStyle = SHADES[0]; ctx.fillRect(0, 0, W, MAP_Y);
-  const name = view === 'copy' ? '측량국 사본 · 필사 M' : G.room.dungeon ? `${G.room.dungeon.short || G.room.dungeon.name} · ${G.room.dungeon.floors[viewFloor ?? G.room.p.floor]}` : (G.room.area === 'pro' ? '대륙 바다 지도' : G.mapTitle());
+  const name = view === 'fake' ? '미라에게 넘길 지도' : view === 'copy' ? '측량국 사본 · 필사 M' : G.room.dungeon ? `${G.room.dungeon.short || G.room.dungeon.name} · ${G.room.dungeon.floors[viewFloor ?? G.room.p.floor]}` : (G.room.area === 'pro' ? '대륙 바다 지도' : G.mapTitle());
   text(ctx, name, 5, 3, 3, FONT_S);
   if (tool === 'lamp' && !G.inv.lamp) tool = 'pen';
   for (const b of buttons()) {
@@ -296,6 +301,55 @@ export function drawTop(dt) {
   }
   if (toastT > 0) { box(ctx, 8, 168, 240, 20, 3, 0); text(ctx, toastMsg, 128, 172, 0, FONT_S, 'center'); }
 }
+
+// ---------- 가짜 길 (3막): 캠프에서 북쪽 수로까지 ----------
+export const FAKE = { start: [112, 33], goal: [208, 11], gate: [176, 55], r: 14 };
+const FAKE_GUIDE = [[112, 33], [120, 22], [140, 14], [165, 9], [190, 9], [208, 11]];
+function drawFake(ctx) {
+  const ring = (x, y, r, dash) => { for (let a = 0; a < Math.PI * 2; a += dash) ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(MAP_Y + y + Math.sin(a) * r), 2, 2); };
+  ctx.fillStyle = SHADES[0];
+  const label = (s, x, y) => { const w = Math.ceil(textW(ctx, s, FONT_S)) + 6; box(ctx, x - 3, MAP_Y + y - 3, w, 16, 3, 0); text(ctx, s, x, MAP_Y + y, 0, FONT_S); };
+  ring(...FAKE.start, 7, 0.4); label('캠프', FAKE.start[0] - 40, FAKE.start[1] - 6);
+  ring(...FAKE.goal, 9, 0.25); label('북쪽 수로', FAKE.goal[0] - 22, FAKE.goal[1] + 12);
+  ctx.fillStyle = SHADES[1]; ring(...FAKE.gate, 6, 0.6);
+  if (G.fakeMode && G.fakeMode.guide) {
+    ctx.fillStyle = SHADES[2];
+    for (let i = 1; i < FAKE_GUIDE.length; i++) {
+      const [x0, y0] = FAKE_GUIDE[i - 1], [x1, y1] = FAKE_GUIDE[i], n = Math.hypot(x1 - x0, y1 - y0);
+      for (let k = 0; k < n; k += 3) ctx.fillRect(Math.round(x0 + (x1 - x0) * k / n), Math.round(MAP_Y + y0 + (y1 - y0) * k / n), 1, 1);
+    }
+  }
+}
+/** 그린 길 판정: 'ok' | 'empty' | 'start' | 'goal' | 'gate' */
+export function judgeFake() {
+  const c = memoFor('fake'), d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, MAP_H).data;
+  const CW = 4, gw = Math.ceil(W / CW), gh = Math.ceil(MAP_H / CW), cell = new Uint8Array(gw * gh);
+  let any = 0;
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3]) { cell[Math.floor(y / CW) * gw + Math.floor(x / CW)] = 1; any++; }
+  if (any < 20) return 'empty';
+  const near = (i, [px, py], r) => { const cx = (i % gw) * CW + 2, cy = Math.floor(i / gw) * CW + 2; return Math.hypot(cx - px, cy - py) <= r; };
+  const q = [], seen = new Uint8Array(gw * gh);
+  for (let i = 0; i < cell.length; i++) if (cell[i] && near(i, FAKE.start, FAKE.r)) { q.push(i); seen[i] = 1; }
+  if (!q.length) return 'start';
+  let reached = false, gate = false;
+  while (q.length) {
+    const i = q.shift(), x = i % gw, y = Math.floor(i / gw);
+    if (near(i, FAKE.goal, FAKE.r)) reached = true;
+    if (near(i, FAKE.gate, 12)) gate = true;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;
+      const j = ny * gw + nx; if (cell[j] && !seen[j]) { seen[j] = 1; q.push(j); }
+    }
+  }
+  if (gate) return 'gate';
+  return reached ? 'ok' : 'goal';
+}
+export function clearFake() { memoFor('fake').getContext('2d').clearRect(0, 0, W, MAP_H); }
+export function fakeGuideDraw() {
+  const x = memoFor('fake').getContext('2d');
+  for (let i = 1; i < FAKE_GUIDE.length; i++) line(x, FAKE_GUIDE[i - 1][0], FAKE_GUIDE[i - 1][1], FAKE_GUIDE[i][0], FAKE_GUIDE[i][1], false);
+}
+export function fakeSnapshot() { return memoFor('fake').toDataURL(); }
 
 // 잉크 펜: 지금 방을 1:1로 펼치고 직선을 그음
 function drawPen(ctx) {
@@ -377,6 +431,31 @@ function drawChart(ctx) {
   text(ctx, '작업실', 36, 137, 0, FONT_S);
 }
 
+// ---------- 엔딩: 섬 사람들이 처음으로 붙인 이름 ----------
+const PLACE_NAMES = [
+  ['먹골', 3.6, 6.3], ['나루', 4.3, 7.3], ['속삭이는 숲', 1.6, 5.4], ['옛 측량탑', 1, 4.1], ['안개 늪', 6.4, 6.6],
+  ['기록보관소', 6.1, 5.2], ['붉은 절벽', 0.6, 2.5], ['북쪽 바닷가', 2.2, 0.4], ['등대곶', 7.2, 3.3], ['중앙산', 4, 3.7], ['잉크샘', 5.3, 2.0],
+];
+function drawNames(ctx) {
+  if (!G.flags.names) return;
+  if (G.namesT === undefined) G.namesT = G.t;
+  const n = Math.min(PLACE_NAMES.length, Math.floor((G.t - G.namesT) / 0.3));
+  for (let i = 0; i < n; i++) {
+    const [s, gx, gy] = PLACE_NAMES[i], w = Math.ceil(textW(ctx, s, FONT_S)) + 6, x = Math.round(Math.max(1, Math.min(W - w - 1, gx * 32 + 16 - w / 2))), y = Math.round(MAP_Y + gy * 22);
+    box(ctx, x, y - 3, w, 16, 3, 0); text(ctx, s, x + 3, y, 0, FONT_S);
+  }
+}
+const CREDITS = ['빈칸섬', 'BLANK ISLE', '', '기획 · 이야기 · 플레이', '형락', '', '만든 이', 'Claude', '', '글꼴', 'Galmuri (SIL OFL)', '', '효과', 'pixelfx (MIT)', '', '음악', '모두 새로 지은 곡', '',
+  '그리고', '이 지도에 메모를 남긴', '당신', '', '', '고맙습니다'];
+function drawCreditRoll(ctx) {
+  const t = G.credT || 0, y0 = 192 - t * 12;
+  for (let i = 0; i < CREDITS.length; i++) {
+    const y = Math.round(y0 + i * 14);
+    if (y < MAP_Y || y > 180 || !CREDITS[i]) continue;
+    const w = Math.ceil(textW(ctx, CREDITS[i], FONT_S)) + 10;
+    box(ctx, 128 - Math.floor(w / 2), y - 3, w, 16, 3, 0); text(ctx, CREDITS[i], 128, y, 0, FONT_S, 'center');
+  }
+}
 function drawIsland(ctx) {
   const cw = 32, ch = 22;
   // 빈칸 바탕: 아주 옅은 격자
@@ -396,7 +475,7 @@ function drawIsland(ctx) {
   }
   // 가 본 화면
   for (const key of Object.keys(OVERWORLD)) {
-    if (!G.flags['visit_ow:' + key]) continue;
+    if (!G.flags['visit_ow:' + key] && !G.flags.map_full) continue;
     const [gx, gy] = key.split(',').map(Number);
     const def = OVERWORLD[key];
     const X = gx * cw, Y = MAP_Y + gy * ch;
