@@ -2,6 +2,7 @@
 // 깜깜한 서고. 네 귀퉁이 횃불 중 두 개 이상이 켜져 있을 때만 모습이 드러나고 칼이 닿음.
 // 여왕은 켜진 횃불로 날아가 날갯짓으로 끔. 급강하 뒤 잠깐 낮게 떠 있을 때가 치기 좋은 때.
 // 체력 절반 아래: 횃불을 더 자주 끄고, 가끔 책장 나방 떼로 흩어짐(베면 여왕이 약해짐).
+// 높이 떠다닐 때는 닿아도 안 다치고, 예고 뒤 급강하만 아픔. 횃불 끄러 가는 중에 맞으면 멈춤. 네 번 연달아 맞으면 가까운 횃불 둘을 끔.
 import { Ent } from './entity.js';
 import { QUEEN, QUEEN_EYES } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
@@ -16,7 +17,7 @@ export class Queen extends Ent {
     this.hw = 14; this.hh = 22; this.maxHp = 20; this.hp = 20;
     this.state = 'wait'; this.st = 0; this.t = 0; this.flash = 0;
     this.boss = true; this.enemy = true; this.phase = 1; this.dying = 0;
-    this.gustCD = 3; this.diveCD = 2.5; this.scatterCD = 0; this.pages = [];
+    this.gustCD = 5; this.diveCD = 2.5; this.scatterCD = 0; this.pages = [];
     this.layer = 2; this.streak = 0; this.streakT = 0;
   }
   rect() { return [this.x - this.hw, this.y - 28, this.x + this.hw, this.y - 6]; }
@@ -65,15 +66,15 @@ export class Queen extends Ent {
         break;
       }
       case 'gust':
-        if (this.st > (p2 ? 0.4 : 0.55)) {
+        if (this.st > (p2 ? 0.75 : 1.0)) {
           const [c, r] = this.target;
           if (G.room.tile(c, r) === 't') { G.room.setTile(c, r, 'u'); sfx('gust'); G.debris(c * 16 + 8, r * 16 + 2, [2, 1], 6); }
-          this.gustCD = p2 ? 2.6 : 4.2;
+          this.gustCD = p2 ? 4 : 6.5;
           this.set('drift');
         }
         break;
       case 'windup':
-        if (this.st > 0.7) { const dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy) || 1; this.vx = dx / d * 190; this.vy = dy / d * 190; this.set('dive'); }
+        if (this.st > 0.85) { const dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy) || 1; this.vx = dx / d * 190; this.vy = dy / d * 190; this.set('dive'); }
         break;
       case 'dive':
         this.x += this.vx * dt; this.y += this.vy * dt;
@@ -82,16 +83,17 @@ export class Queen extends Ent {
         break;
       case 'recover':
         fly(this.x, this.y, 0);
-        if (this.st > 1.0) { this.diveCD = p2 ? 2.3 : 3.2; this.set('drift'); }
+        if (this.st > 1.3) { this.diveCD = p2 ? 2.5 : 3.4; this.set('drift'); }
         break;
       case 'burst':
         // 연달아 맞으면 크게 날갯짓: 횃불이 모두 꺼지고 솔이 밀려남
         if (this.st > 0.35 && !this.blown) {
           this.blown = true;
-          for (const [c, r] of TORCHES) if (G.room.tile(c, r) === 't') { G.room.setTile(c, r, 'u'); G.debris(c * 16 + 8, r * 16 + 2, [2, 1], 4); }
+          const near = TORCHES.filter(([c, r]) => G.room.tile(c, r) === 't').sort((a, b) => Math.hypot(a[0] * 16 + 8 - this.x, a[1] * 16 + 8 - this.y) - Math.hypot(b[0] * 16 + 8 - this.x, b[1] * 16 + 8 - this.y)).slice(0, 2);
+          for (const [c, r] of near) { G.room.setTile(c, r, 'u'); G.debris(c * 16 + 8, r * 16 + 2, [2, 1], 4); }
           sfx('gust'); sfx('roar'); G.shake(0.4, 2);
           const dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy) || 1;
-          if (d < 90) { p.kb = 0.22; p.kvx = dx / d * 190; p.kvy = dy / d * 190; }
+          if (d < 80) { p.kb = 0.18; p.kvx = dx / d * 150; p.kvy = dy / d * 150; }
         }
         if (this.st > 0.9) { this.blown = false; this.gustCD = 3; this.diveCD = 1.6; this.set('drift'); }
         break;
@@ -126,8 +128,9 @@ export class Queen extends Ent {
   }
 
   touchDamage() {
-    if (this.dying > 0 || this.state === 'wait' || this.state === 'scatter' || this.state === 'recover' || this.state === 'burst') return 0;
-    return this.state === 'dive' ? 2 : 1;
+    // 높이 떠다니는 동안은 몸에 닿아도 안 다침: 예고(날갯짓 소리·잉크 '!') 뒤 급강하만 아픔
+    if (this.dying > 0 || this.state !== 'dive') return 0;
+    return this.phase === 2 ? 2 : 1;
   }
 
   hurt(G, dmg, fx, fy) {
@@ -141,8 +144,9 @@ export class Queen extends Ent {
     this.hp -= dmg; this.flash = 0.24; sfx('boss_hit');
     G.hitSpark(fx, fy);
     this.streak++; this.streakT = 2.5;
-    if (this.streak >= 3 && this.hp > 0 && this.state !== 'burst') { this.streak = 0; this.set('burst'); }
-    if (this.state === 'recover') this.st = Math.max(this.st, 0.6); // 맞으면 금방 다시 날아오름
+    if (this.streak >= 4 && this.hp > 0 && this.state !== 'burst') { this.streak = 0; this.set('burst'); }
+    if (this.state === 'recover') this.st = Math.max(this.st, 0.5); // 맞으면 조금 일찍 날아오름
+    if (this.state === 'toTorch' || this.state === 'gust') { this.gustCD = 3; this.set('drift'); }   // 끄러 가다 맞으면 멈춤
     if (this.hp <= this.maxHp / 2 && this.phase === 1) { this.phase = 2; this.timers = 0.35; }
     if (this.hp <= 0) this.kill(G);
     return true;
@@ -164,7 +168,7 @@ export class Queen extends Ent {
       let img = this.flash > 0 && Math.floor(this.flash * 40) % 2 ? fr.f : fr.n;
       if (this.dying > 0 && Math.floor(this.dying * 12) % 2) img = fr.f;
       ctx.drawImage(img, X, Y);
-    } else if (Math.floor(this.t * 3) % 5) {
+    } else if (this.state === 'windup' || this.state === 'dive' || Math.floor(this.t * 3) % 5) {
       // 어둠 속: 눈만 반짝
       ctx.fillStyle = SHADES[3];
       for (const [ex, ey] of QUEEN_EYES) ctx.fillRect(X + ex + 1, Y + ey + 1, 2, 2);   // 그림 바깥선 1칸 포함
