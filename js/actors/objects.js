@@ -1,6 +1,6 @@
 // 상자, 항아리, 미는 돌, 표지판, 주울 것, 장식들
 import { Ent, collides } from './entity.js';
-import { CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE, SWITCH, GATE, ARCHIVE, WOODBLOCK, LEVER, PRESSHOUSE, makePlate, TENT, DESKMAP, PAPERS, LIGHTHOUSE, FLOORPLATE, LEG, BASESTONE, FORTRESS, REGISTRY } from '../gfx/sprites.js';
+import { HATCH, CHEST, POT, SIGN, BLOCK, ITEM, SURVEY, HOUSE, TOWER, BOAT, WELL, FLAG, NPC, PLATE, SWITCH, GATE, ARCHIVE, WOODBLOCK, LEVER, PRESSHOUSE, makePlate, TENT, DESKMAP, PAPERS, LIGHTHOUSE, FLOORPLATE, LEG, BASESTONE, FORTRESS, REGISTRY } from '../gfx/sprites.js';
 import { SHADES } from '../core/palette.js';
 import { sfx } from '../core/audio.js';
 
@@ -350,5 +350,22 @@ export class Runner extends Ent {
   draw(ctx) {
     const b = NPC.bask, bob = Math.floor(this.t * 10) % 2;
     ctx.drawImage(b, Math.round(this.x - b.width / 2), Math.round(this.y - b.height + 1 - bob));
+  }
+}
+
+// ---------- 선생님의 뒷길: 보스를 깨면 보스 방 바닥에 열림, 밟으면 던전 입구 밖으로 ----------
+export class Hatch extends Ent {
+  constructor(x, y, to) { super(x, y); this.to = to; this.solid = false; this.layer = -1; this.hw = 6; this.hh = 6; this.armed = false; this.pop = 0; }
+  update(G, dt) {
+    if (this.pop > 0) this.pop -= dt;
+    const p = G.player, on = Math.abs(p.x - this.x) < 6 && Math.abs(p.y - (this.y + 4)) < 7;
+    if (!on) { this.armed = true; return; }   // 드러날 때 위에 서 있었으면 한 번 벗어나야 작동
+    if (!this.armed || G.busy || G.mode !== 'play' || G.fadeTo || p.fall > 0) return;
+    this.armed = false; sfx('stairs');
+    G.warpTo(this.to.to, this.to.x, this.to.y);
+  }
+  draw(ctx) {
+    const s = this.pop > 0 ? Math.round(this.pop * 6) : 0;
+    ctx.drawImage(HATCH, Math.round(this.x - 9), Math.round(this.y - 9 + s));
   }
 }
