@@ -42,16 +42,16 @@ export const ITEM_INFO = {
       await S.say(null, '다리는 같은 방 안에서만 쓸 수 있다.\n방을 나가면 저절로 접힌다.');
     } },
   stonebit: { big: true, img: () => ITEM.stonebit, apply: (G, inv) => { inv.stone = (inv.stone || 0) + 1; },
-    text: '보스 전리품 "기준석 파편"을 얻었다!\n디바이더를 더 멀리 꽂을 수 있을 것 같다.\n(대장장이는 다음 업데이트에서)' },
+    text: '보스 전리품 "기준석 파편"을 얻었다!\n디바이더를 더 멀리 꽂을 수 있을 것 같다.\n(마을 해변의 대장장이 둔에게 가져가자)' },
   feather: { big: true, img: () => ITEM.feather, apply: (G, inv) => { inv.feather = (inv.feather || 0) + 1; },
-    text: '보스 전리품 "회색 깃털"을 얻었다!\n잉크 펜을 더 길게 그을 수 있을 것 같다.\n(대장장이는 다음 업데이트에서)' },
+    text: '보스 전리품 "회색 깃털"을 얻었다!\n잉크 펜을 더 길게 그을 수 있을 것 같다.\n(마을 해변의 대장장이 둔에게 가져가자)' },
   eraser: { big: true, img: () => ITEM.eraser, apply: (G, inv) => { inv.eraser = true; if (!inv.slots.c) inv.slots.c = 'eraser'; else if (!inv.slots.b) inv.slots.b = 'eraser'; },
     text: G => G.inv.slots.b === 'eraser' || G.inv.slots.c === 'eraser'
       ? `지우개를 얻었다!\n${G.inv.slots.b === 'eraser' ? 'X' : 'C'} 버튼으로 앞을 문지르면\n먹으로 그린 벽과 먹 괴물이 지워진다.`
       : '지우개를 얻었다!\n메뉴(Enter)에서 X나 C 칸에 끼우면\n먹으로 그린 벽과 먹 괴물을 지운다.',
     after: async S => { await S.say(null, '지우개 귀퉁이에 선생님 글씨가 있다.\n"내가 그린 벽은 내가 지운다."'); } },
   woodchip: { big: true, img: () => ITEM.woodchip, apply: (G, inv) => { inv.wood = (inv.wood || 0) + 1; },
-    text: '보스 전리품 "단단한 목판 조각"을 얻었다!\n지우개를 키우는 데 쓸 수 있을 것 같다.\n(대장장이는 다음 업데이트에서)' },
+    text: '보스 전리품 "단단한 목판 조각"을 얻었다!\n지우개를 키우는 데 쓸 수 있을 것 같다.\n(마을 해변의 대장장이 둔에게 가져가자)' },
   key: { big: false, apply: (G, inv) => { const a = G.room.area; inv.keys[a] = (inv.keys[a] || 0) + 1; }, text: '작은 열쇠를 얻었다.' },
   bigkey: { big: true, img: () => ITEM.bigkey, apply: (G, inv) => { inv.bigkeys[G.room.area] = true; }, text: G => G.room.area === 'd1' ? '큰 열쇠를 얻었다!\n…도면에 없던 방에 있었다.' : '큰 열쇠를 얻었다!' },
   lamp: { big: true, img: () => ITEM.lamp, apply: (G, inv) => { inv.lamp = true; if (!inv.slots.c) inv.slots.c = 'lamp'; else if (!inv.slots.b) inv.slots.b = 'lamp'; },
@@ -63,13 +63,13 @@ export const ITEM_INFO = {
     text: G => `잉크에게 심부름을 시킬 수 있게 되었다!\n${G.inv.slots.c === 'inkcmd' ? 'C 버튼' : G.inv.slots.b === 'inkcmd' ? 'X 버튼' : '메뉴에서 칸에 끼우고'}: 잉크가 앞으로 뛰어간다.\n갈대·작은 구멍을 지나 발판을 밟는다.`,
     after: async S => { await S.say(null, '작은 물건은 물어 오기도 한다.\n물과 구덩이 앞에서는 멈춰 버린다.\n(한 번 더 누르면 바로 돌아온다)'); } },
   scale: { big: true, img: () => ITEM.scale, apply: (G, inv) => { inv.scale = (inv.scale || 0) + 1; },
-    text: '보스 전리품 "빛나는 비늘"을 얻었다!\n등불을 더 밝게 만들 수 있을 것 같다.\n(대장장이는 다음 업데이트에서)' },
+    text: '보스 전리품 "빛나는 비늘"을 얻었다!\n등불을 더 밝게 만들 수 있을 것 같다.\n(마을 해변의 대장장이 둔에게 가져가자)' },
   ink20: { big: false, apply: (G, inv) => { inv.ink = Math.min(999, inv.ink + 20); }, text: '잉크 방울 20개를 얻었다.' },
   piece: { big: true, img: () => ITEM.piece, apply: (G, inv) => { inv.pieces++; if (inv.pieces % 4 === 0) { inv.maxHp += 2; inv.hp = inv.maxHp; } },
     text: G => G.inv.pieces % 4 === 0 ? '하트 조각 네 개가 모였다!\n하트가 하나 늘었다.' : `하트 조각을 얻었다! (${G.inv.pieces % 4}/4)\n네 개를 모으면 하트가 하나 늘어난다.` },
   container: { big: true, img: () => ITEM.container, jingle: 'item', apply: (G, inv) => { inv.maxHp += 2; inv.hp = inv.maxHp; }, text: '하트 그릇을 얻었다!\n하트가 하나 늘었다.' },
   vine: { big: true, img: () => ITEM.vine, apply: (G, inv) => { inv.vine = (inv.vine || 0) + 1; },
-    text: '보스 전리품 "질긴 덩굴"을 얻었다!\n측량 줄을 늘이는 데 쓸 수 있을 것 같다.\n(대장장이는 다음 업데이트에서)' },
+    text: '보스 전리품 "질긴 덩굴"을 얻었다!\n측량 줄을 늘이는 데 쓸 수 있을 것 같다.\n(마을 해변의 대장장이 둔에게 가져가자)' },
   westmap: { big: true, img: () => ITEM.map, apply: (G, inv) => { inv.westMap = true; }, text: '선생님의 서쪽 지도를 얻었다!',
     after: (S, G) => G.event('trial_end') },
 };
@@ -833,7 +833,7 @@ export const EVENTS = {
     S.banner('2막 끝', 2.4);
     await S.wait(2);
     G.save();
-    await S.say(null, '2막은 여기까지입니다.\n중앙산과 3막은\n다음 업데이트에서 이어집니다.');
+    await S.say(null, '중앙산은 마을 북쪽,\n섬 한가운데다.');
   },
 
   // ================= 2막 중반: 측량국 캠프 =================
@@ -965,7 +965,7 @@ export const EVENTS = {
     await S.walk(ink, p.x - 12, p.y - 2, 90); ink.scripted = false;
     await S.say(null, '잉크가 위 화면 동쪽 곶에\n동그라미를 쳤다.\n어부가 말한, 밤마다 깜빡이는 등대다.');
     G.save();
-    await S.say(null, '2막 중반은 여기까지입니다.\n등대곶과 던전 4는\n다음 업데이트에서 이어집니다.');
+    await S.say(null, '등대곶은 늪 동쪽 끝에서\n북쪽으로 올라가는 길이다.');
   },
 
   async archive_enter(S, G, door) {
@@ -1050,7 +1050,7 @@ export const EVENTS = {
     G.save();
     S.banner('— 1막 끝 —', 3);
     await S.wait(3.2);
-    await S.say(null, '여기까지 해 주셔서 고맙습니다!\n2막은 다음 업데이트에서 이어집니다.\n섬은 계속 돌아다닐 수 있습니다.');
+    await S.say(null, '마을로 돌아가 할멈에게 알리자.');
   },
 };
 
@@ -1131,6 +1131,25 @@ export const TALK = {
     if (G.flags.ending_done) { await S.say('그레이', '아이들이 측량을 꽤 한다.\n…너만 하겠냐마는.'); return; }
     if (G.flags.act3_started) { await S.say('그레이', '등불은 내가 지킨다.\n너는 앞만 보고 가라.'); return; }
     await S.say('그레이', '중앙산 기준점이다.\n산길은 섬 한가운데로 나 있다.');
+  },
+  async dun(S, G) {
+    const f = G.flags, inv = G.inv;
+    if (!f.met_dun) { f.met_dun = true; await S.say('둔', '대장장이 둔이다.\n보스 놈들 전리품을 가져오면\n네 도구를 손봐 주지.'); }
+    const jobs = [
+      ['vine', inv.vine > 0 && !f.up_rope, '질긴 덩굴로 측량 줄을\n더 길게 꼬아 주마.', () => { f.up_rope = true; }, '측량 줄이 더 멀리 날아간다!'],
+      ['scale', inv.scale > 0 && !f.up_lamp, '빛나는 비늘을 등잔에 박아\n더 밝게 해 주마.', () => { f.up_lamp = true; }, '등불이 더 넓게 비춘다!'],
+      ['wood', inv.wood > 0 && !f.up_eraser, '단단한 목판 조각으로\n지우개 손잡이를 늘여 주마.', () => { f.up_eraser = true; }, '지우개가 더 멀리까지 닿는다!'],
+      ['feather', inv.feather > 0 && !f.up_pen, '회색 깃털로 펜대를 갈아 주마.\n먹이 더 오래 간다.', () => { f.up_pen = true; inv.penMax = 7; }, '잉크 펜으로 일곱 칸까지 그을 수 있다!'],
+      ['stone', inv.stone > 0 && !f.up_sword, '기준석 파편으로 칼날을\n벼려 주마. 강철 펜촉 검이다.', () => { f.up_sword = true; }, '칼이 두 배로 세졌다!'],
+    ].filter(j => j[1]);
+    if (!jobs.length) { await S.say('둔', f.up_sword ? '더 손볼 게 없구나.\n…좋은 도구는 쓰는 사람이 만든다.' : '전리품이 생기면 가져오너라.\n보스 놈들이 하나씩 떨군다더라.'); return; }
+    for (const [id, , say, apply, done] of jobs) {
+      await S.say('둔', say);
+      S.sfx('slam'); await S.wait(0.3); S.sfx('clink'); await S.wait(0.3); S.sfx('slam');
+      apply(); S.jingle('item');
+      await S.say(null, done);
+    }
+    G.save();
   },
   async soldier(S, G) {
     await S.say('측량국 병사', '여긴 측량국 요새다.\n본대가 떠날 때까지 아무도 못 들어간다.');

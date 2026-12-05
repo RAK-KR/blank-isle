@@ -125,7 +125,7 @@ export class Player extends Ent {
       const rc = e.rect(), pad = 2;
       if (pts.some(([x, y]) => x > rc[0] - pad && x < rc[2] + pad && y > rc[1] - pad && y < rc[3] + pad)) {
         this.hitSet.add(e);
-        if (e.hurt) e.hurt(G, 1, this.x, this.y - 4);
+        if (e.hurt) e.hurt(G, G.flags.up_sword ? 2 : 1, this.x, this.y - 4);
         else if (e.hit) e.hit(G);
       }
     }

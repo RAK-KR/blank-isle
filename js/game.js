@@ -759,7 +759,7 @@ export class Game {
 
   lights() {
     const L = [], p = this.player;
-    L.push({ x: p.x, y: p.y - 6, r: this.inv.lamp ? LAMP_R : 14 });
+    L.push({ x: p.x, y: p.y - 6, r: this.inv.lamp ? LAMP_R + (this.flags.up_lamp ? 18 : 0) : 14 });
     if (this.ink && !this.ink.hidden) { const ix = this.ink.ride && this.ink.mode === 'follow' ? p.x : this.ink.x, iy = this.ink.ride && this.ink.mode === 'follow' ? p.y - 22 : this.ink.y - 10; L.push({ x: ix, y: iy, r: 28 }); }
     const g = this.room.grid;
     for (let y = 0; y < 11; y++) for (let x = 0; x < 16; x++) if (g[y][x] === 't') L.push({ x: x * 16 + 8, y: y * 16 + 4, r: 44 });
@@ -1017,7 +1017,7 @@ export class Game {
       if (this.ink && !this.ink.hidden) list.push(this.ink);
       list.sort((a, b) => (a.layer - b.layer) || (a.y - b.y));
       for (const e of list) if (e.drawUnder) e.drawUnder(ctx, this);   // 창병 시야
-      if (this.inv.lamp) this.room.drawBridges(ctx, 0, 0, this.player.x, this.player.y - 6, LAMP_R - 4);
+      if (this.inv.lamp) this.room.drawBridges(ctx, 0, 0, this.player.x, this.player.y - 6, LAMP_R - 4 + (this.flags.up_lamp ? 18 : 0));
       if (this.fogThick) for (let r = 0; r < 11; r++) for (let c = 0; c < 16; c++) if (this.room.tile(c, r) === 'v') ctx.drawImage(TILE.fogsolid, c * 16, r * 16);
       if (this.gust) this.drawGust(ctx);
       if (this.fakeMode) { ctx.restore(); ctx.save(); box(ctx, 8, OY + 114, 240, 58, 3, 0); text(ctx, '위 화면에 캠프에서 북쪽 수로까지', 128, OY + 120, 0, FONT, 'center'); text(ctx, '가짜 길을 그려 주세요.', 128, OY + 135, 0, FONT, 'center'); text(ctx, 'Z: 다 그렸다   X: 다시 그리기', 128, OY + 152, 0, FONT_S, 'center'); ctx.translate(sx, OY + sy); }
