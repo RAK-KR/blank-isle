@@ -132,6 +132,7 @@ export class Game {
         case 'gate': { const g = new Gate(o.x, o.y, o.flag); g.init(this); if (!g.dead) this.ents.push(g); break; }
         case 'archive': this.ents.push(Object.assign(new Decor(o.x, o.y, 'archive'), { layer: -1 })); break;
         case 'lampwrite': this.ents.push(new Sign(x, y, o.text, 'lampwrite', o.dim)); break;
+        case 'faint': this.ents.push(new Sign(x, y, o.text, 'faint')); break;
         case 'plate': this.ents.push(new Plate(x, y, o.idx, o.printed)); break;
         case 'lever': { const lv = new Lever(x, y, o.idx); if (d.leverPuzzle && this.flags[d.leverPuzzle.flag] && lv.idx === d.leverPuzzle.answer) lv.down = true; this.ents.push(lv); break; }
         case 'mirasign': this.ents.push(new MiraSign(x, y)); break;
