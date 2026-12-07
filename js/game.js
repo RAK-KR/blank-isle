@@ -302,7 +302,11 @@ export class Game {
     this.updateWind(dt);
     this.updateCrumble(dt);
     if (this.ink) this.ink.update(this, dt);
-    for (const e of this.ents) if (!e.dead) e.update(this, dt);
+    // 대화·장면 중에는 일반 적과 날아오는 것을 멈춤 (끝나자마자 맞지 않게). 보스·장면 인물은 그대로
+    const hush = this.busy || this.dialog.active;
+    if (hush) this.sceneGrace = 0.8;
+    else if (this.sceneGrace > 0) this.sceneGrace -= dt;
+    for (const e of this.ents) if (!e.dead && !(hush && (e.enemy || e.projectile) && !e.scripted)) e.update(this, dt);
     this.ents = this.ents.filter(e => !e.dead);
     if (this.ink && this.room.def.camp && !this.ink.scripted) {   // 측량국 사람 가까이에서는 떪
       const p2 = this.player;
@@ -311,7 +315,7 @@ export class Game {
     this.inkCampFear = !!(this.room.def.camp);
     if (this.mode !== 'play') return;
 
-    if (!this.busy) this.checkTouches();
+    if (!this.busy && !this.dialog.active) this.checkTouches();
     if (!this.busy && this.barriers.length && !this.barrierSaid) {
       const pr = p.rect(), near = [pr[0] - 2, pr[1], pr[2] + 2, pr[3]];
       if (this.barriers.some(b => overlap(near, b))) { this.barrierSaid = true; this.say(null, '더 들어가면 길을 잃을 것 같다.'); }
@@ -325,6 +329,7 @@ export class Game {
     if (p.fall > 0 || p.getItem) return;
     for (const e of this.ents) {
       if (e.dead || !e.touchDamage) continue;
+      if (this.sceneGrace > 0 && (e.enemy || e.projectile)) continue;   // 장면이 끝난 직후 잠깐은 일반 적에게 안 다침
       const dmg = e.touchDamage();
       if (!dmg) continue;
       const er = e.rect();
@@ -928,13 +933,15 @@ export class Game {
     this.player.x = e.x; this.player.y = e.y; this.player.iframes = 1;
   }
   gameOver() {
+    // 보스 방(최종 보스 뒤 등기실 경주 포함)에서 쓰러지면 다시 일어날 때 체력을 가득 채움
+    this.goFull = !!this.room.def.boss || (this.room.id === 'd6:1:1,-1' && !this.flags.race_done);
     this.mode = 'gameover'; this.goT = 0; stopMusic();
     playJingle('gameover', false);
   }
   updateGameOver(dt) {
     this.goT += dt;
     if (this.goT > 1.5 && input.pressed('a')) {
-      this.inv.hp = 6; this.mode = 'play';
+      this.inv.hp = this.goFull ? this.inv.maxHp : Math.min(this.inv.maxHp, 6); this.mode = 'play';
       const e = this.entry;
       this.player = Object.assign(new Player(e.x, e.y), { dir: 'down' });
       this.enterRoom(e.room, e.x, e.y);
