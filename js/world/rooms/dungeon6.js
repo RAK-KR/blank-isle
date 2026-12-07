@@ -2,13 +2,14 @@
 // 물건 좌표 tx, ty는 벽까지 포함한 16×11 격자 기준 (안쪽 칸 + 1).
 // 새 글자: N 대륙 먹 벽(테두리가 번져 있음, 지우개로 안 지워짐)
 // 진행: 성문 안(창병) → 서쪽 대륙 먹 창고(섬 먹 벽만 지워 작은 열쇠) → 북쪽 잠긴 문 → 큰 마당
-//      → 서쪽 발판 감옥(디바이더, 큰 열쇠) → 잉크샘 문 → 최종 보스 → 등기실(경주)
+//      → 서쪽 발판 감옥(디바이더, 큰 열쇠) → 잉크샘 문 → 최종 보스
+//      → 마지막 추격(무너지는 회랑 → 밀물 수조 → 등기실 큰 홀, js/actors/chase.js)
 //      (곁가지: 동쪽 먹 수조 = 어둠·줄·펜으로 배치도, 측량국 사무실 = 창병 피해 하트 조각)
 const OPEN = '______________';
 export const D6 = {
   name: '잉크샘 요새', short: '요새', music: 'fortress',
   floors: { 1: '1층' },
-  plan: { '1:1,3': 1, '1:0,3': 1, '1:2,3': 1, '1:1,2': 1, '1:0,2': 'bigkey', '1:2,2': 1, '1:1,1': 1, '1:1,0': 'boss', '1:1,-1': 1 },
+  plan: { '1:1,3': 1, '1:0,3': 1, '1:2,3': 1, '1:1,2': 1, '1:0,2': 'bigkey', '1:2,2': 1, '1:1,1': 1, '1:1,0': 'boss', '1:1,-1': 1, '1:1,-2': 1, '1:1,-3': 1 },
   rooms: {
     '1:1,3': {
       name: '성문 안', doors: { n: 'locked:A', w: 'open', e: 'open', s: 'exit' }, camp: true, safe: [128, 150],
@@ -75,9 +76,36 @@ export const D6 = {
       map: [OPEN, OPEN, OPEN, OPEN, OPEN, OPEN, OPEN, OPEN, OPEN],
       objs: [],
     },
+    // ----- 마지막 추격 (보스를 쓰러뜨린 뒤, race_done 전까지) -----
     '1:1,-1': {
-      name: '등기실', doors: { s: 'open' },
-      map: ['__________P___', '___P______P___', '___PPPPPPPP___', OPEN, OPEN, OPEN, OPEN, OPEN, OPEN],
+      name: '무너지는 회랑', doors: { s: 'shut', n: 'open' }, guard: 'race_done',
+      map: [OPEN, 'PPPPPPPPPPPPP_', OPEN, '_PPPPPPPPPPPPP', OPEN, 'PPPPPPPPPPPPP_', OPEN, '_PPPPPPPPPPPPP', OPEN],
+      chase: {
+        kind: 'corridor', baskStart: [6.5, 8],
+        path: [[6.5, 8], [0, 8], [0, 6], [13, 6], [13, 4], [0, 4], [0, 2], [13, 2], [13, 0], [6.5, 0], [6.5, -1.4]],
+        collapse: 50, headStart: 70, baskLead: 130, lead: 110, throwEvery: 2.6, throwAhead: 46, throwFirst: 2.5,
+      },
+      objs: [],
+    },
+    '1:1,-2': {
+      name: '밀물 수조', doors: { s: 'shut', n: 'open' }, guard: 'race_done',
+      map: ['JJJJJJ__JJJJJJ', '__JJJJ__JJJJ__', '__JJJJJJJJJJ__', 'JJJJJJJJJJJJJJ', 'JJJJJJ__JJJJJJ', 'JJJJJJ__JJJJJJ', 'JJJJJJJJJJJJJJ', '__JJJJJJJJJJ__', '__JJJJ__JJJJ__'],
+      chase: {
+        kind: 'tide', baskStart: [6.5, 7.6], firstIn: 1.6, out: 2.0, warn: 0.8, in: 2.6,
+        // [칸, 줄, 섬 안 이동이면 1]
+        path: [[6.5, 7.6, 1], [1, 7.6, 0], [1, 7, 1], [6.5, 4.6, 0], [6.5, 4.4, 1], [12.5, 1.6, 0], [12.5, 1.2, 1], [6.5, 0.6, 0], [6.5, -1.4, 1]],
+        drops: [{ after: 3, tiles: [[0, 7], [1, 7], [0, 8], [1, 8]] }, { after: 7, tiles: [[12, 1], [13, 1], [12, 2], [13, 2]] }],
+      },
+      objs: [],
+    },
+    '1:1,-3': {
+      name: '등기실', doors: { s: 'shut' }, guard: 'race_done',
+      map: [OPEN, OPEN, '___PPPPPPPP___', '___PPPPPPPP___', '___PPPPPPPP___', '___PPPPPPPP___', '___PPPPPPPP___', OPEN, OPEN],
+      chase: {
+        kind: 'hall', baskStart: [1, 1], ring: [[1, 1], [12, 1], [12, 7.5], [1, 7.5]], baskS: 40, regS: 80,
+        speed: 80, turnDist: 64, hesitate: 0.15, stumbles: [7.5, 14.5], stumbleTime: 1.0,
+        regAfter: 20, regTime: 1.8, throwEvery: 2.1, throwFirst: 2,
+      },
       objs: [{ t: 'registry', tx: 7, ty: 1 }],
     },
   },

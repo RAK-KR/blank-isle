@@ -4,7 +4,7 @@ import { Npc, Chest, Pickup } from '../actors/objects.js';
 import { Ent, moveBox } from '../actors/entity.js';
 import { spawnFx, clearFx } from '../core/fx.js';
 import { memoSnapshot, addInkMark, copyInk } from '../map/topscreen.js';
-import { Runner } from '../actors/objects.js';
+import { ChaseCtl } from '../actors/chase.js';
 import { SHADES } from '../core/palette.js';
 import { stopMusic } from '../core/audio.js';
 
@@ -320,12 +320,12 @@ export const EVENTS = {
     b.start();
   },
 
-  async boss_dead(S, G) {
+  async boss_dead(S, G, boss) {
     if (G.room.area === 'd2') return EVENTS.queen_dead(S, G);
     if (G.room.area === 'd3') return EVENTS.giant_dead(S, G);
     if (G.room.area === 'd4') return EVENTS.wing_dead(S, G);
     if (G.room.area === 'd5') return EVENTS.twins_dead(S, G);
-    if (G.room.area === 'd6') return EVENTS.final_dead(S, G);
+    if (G.room.area === 'd6') return EVENTS.final_dead(S, G, boss);
     G.flags['boss_' + G.room.area] = true;
     for (const d of Object.values(G.room.doors)) d.open = true;
     stopMusic();
@@ -586,52 +586,83 @@ export const EVENTS = {
     S.banner('감찰관 바스크', 2);
     b.stage = 'bask'; b.state = 'move'; b.st = 0;
   },
-  async final_dead(S, G) {
-    const f = G.flags;
+  async final_dead(S, G, boss) {
+    const f = G.flags, ink = G.ink, p = G.player;
     f.boss_d6 = true; G.save();
     for (const d of Object.values(G.room.doors)) d.open = true;
     G.bossBar = null;
+    const bx = boss ? boss.kx : 128, by = boss ? boss.ky : 48;
+    const bask = G.spawn(new Npc(bx, by, 'bask'));
     await S.wait(1.0);
     await S.say('바스크', '…아직이다.');
-    await S.say('바스크', '등기함에 먼저 넣는 쪽이 이긴다.\n완성된 지도는 이미 내 손에 있다!');
-    await S.say(null, '바스크가 품에서 지도를 꺼내 들고\n북쪽 등기실로 달려갔다!');
+    await S.say(null, '바스크가 품에서 지도를 꺼내 펼쳤다.');
+    await S.say('바스크', '…북쪽 수로? 물에 잠긴 수로로\n본대를 보냈다고?');
+    await S.say('바스크', '필사가 녀석… 가짜를 쥐여 줬군.');
+    ink.setEmote('sweat', 2);
+    await S.say('바스크', '그렇다면 진짜를 넣으면 되지.\n…그 까만 것 말이다.');
+    // 낚아챔
+    ink.scripted = true;
+    S.sfx('swing');
+    await S.walk(bask, ink.x, ink.y, 160);
+    ink.hidden = true; S.sfx('ink_squeak');
+    await S.say(null, '바스크가 잉크를 움켜쥐었다!');
+    S.sfx('collapse'); G.shake(1.0, 3);
+    await S.say(null, '잉크샘이 무너지기 시작했다!');
+    await S.walk(bask, 128, 20, 110);
+    bask.dead = true;
+    await S.say(null, '바스크가 잉크를 들고\n북쪽 등기실로 달아났다! 쫓아가자!');
     await S.fade(1, 0.4);
-    G.enterRoom('d6:1:1,-1', 120, 150);
+    G.enterRoom('d6:1:1,-1', 128, 156);
     G.player.dir = 'up';
     await S.fade(-1, 0.4);
   },
-  async final_race(S, G) {
-    const reg = G.ents.find(e => e.constructor.name === 'Registry');
-    G.raceDone = null;
-    await S.wait(0.3);
+
+  // ---------- 마지막 추격: 방(구간)마다 시작 ----------
+  async chase_start(S, G) {
+    const f = G.flags, ink = G.ink, spec = G.room.def.chase;
+    ink.reset(); ink.scripted = true; ink.hidden = true;     // 잉크는 바스크 품에
+    G.inv.hp = Math.max(G.inv.hp, 2);
     S.music('boss');
-    const r = G.spawn(new Runner(24, 80, [[24, 22], [56, 22], [92, 26]], reg));
-    G.ink.setEmote('!', 1.2);
-    await S.say(null, '바스크가 서쪽으로 돌아간다!\n등기함 앞은 구덩이로 막혀 있다.');
+    G.player.dir = 'up';
+    const ctl = G.spawn(new ChaseCtl(G, spec));
+    const key = 'chase_said_' + spec.kind;
+    if (!f[key]) {
+      f[key] = true;
+      if (spec.kind === 'corridor') { await S.say(null, '지나온 바닥이 무너져 내린다!\n멈추지 말고 달리자.'); await S.say(null, '바스크가 뒤로 물병을 던진다.\n바닥에 그림자가 생기면 조심.'); }
+      if (spec.kind === 'tide') await S.say(null, '먹물이 밀려왔다 빠지기를 되풀이한다.\n빠졌을 때 섬에서 섬으로 건너자.');
+      if (spec.kind === 'hall') {
+        S.sfx('ink_squeak');
+        await S.say(null, '잉크가 바스크 얼굴에\n먹을 뿜었다!');
+        await S.say('바스크', '…크윽, 앞이…!');
+        await S.say(null, '눈이 먼 바스크가 홀을 헤맨다.\n등기함을 찾기 전에 붙잡자!');
+      }
+    } else G.toast({ corridor: '무너지는 회랑', tide: '밀물 수조', hall: '등기실' }[spec.kind]);
+    return ctl;
   },
-  async race_end(S, G, who) {
+  async chase_fail(S, G) {
+    S.sfx('slam');
+    await S.say('바스크', '등기한다…!\n빈칸의 섬, 측량국 제출…!');
+    await S.say(null, '안 돼! 한 번 더!');
+    G.restartChase();
+  },
+  async chase_caught(S, G, chaser) {
     const f = G.flags, p = G.player, ink = G.ink;
     f.race_done = true;
     stopMusic();
-    const run = G.ents.find(e => e.constructor.name === 'Runner');
-    if (who === 'bask') {
-      await S.say('바스크', '등기한다! 빈칸의 섬,\n측량국 측량사 바스크 제출!');
-      S.sfx('slam');
-    } else {
-      await S.say(null, '솔이 먼저 등기함 앞에 섰다.');
-      if (run) await S.walk(run, 92, 26, 70);
-      await S.say('바스크', '비켜라! 이 지도면 끝난다!');
-      S.sfx('slam');
-    }
-    await S.say(null, '등기함이 바스크의 지도를 읽는다.\n…덜컹.');
-    await S.say('등기함', '"무효. 미완성 지도.\n북쪽 수로가 물에 잠겨 길이 끊김."');
-    await S.say('바스크', '…북쪽 수로? 이건 필사가가 가져온…\n…가짜 길?');
-    await S.say(null, '미라가 넘긴 지도였다.\n바스크가 그 자리에 주저앉았다.');
-    if (run) run.dead = true;
-    G.spawn(new Npc(92, 30, 'bask'));
-    await S.wait(0.6);
-    await S.say(null, '이제 진짜 지도를 넣을 차례다.\n…그런데 솔에게는 종이 한 장뿐이다.');
-    ink.scripted = true; ink.setEmote('!', 1.6); S.sfx('ink_squeak');
+    for (const e of G.ents) if (e.chase || e.constructor.name === 'ChaseCtl') e.dead = true;
+    const bx = chaser.x, by = chaser.y;
+    chaser.dead = true;
+    const bask = G.spawn(new Npc(bx, by, 'bask'));
+    S.sfx('slam'); G.shake(0.4, 2);
+    await S.say(null, '솔이 바스크의 외투 자락을\n붙잡았다!');
+    await S.say(null, '바스크가 넘어지며 잉크를 놓쳤다.');
+    ink.hidden = false; ink.x = bx; ink.y = by - 6; ink.scripted = true; ink.setEmote('!', 1.4); S.sfx('ink_squeak');
+    await S.walk(ink, (p.x + bx) / 2, Math.min(p.y, by) - 4, 90);
+    await S.say('바스크', '…그 까만 것이 지도라니.\n그레이 녀석…');
+    await S.say(null, '바스크가 그 자리에 주저앉았다.');
+    await S.wait(0.4);
+    await S.say(null, '이제 진짜 지도를 넣을 차례다.');
+    S.sfx('ink_squeak');
     await S.walk(ink, 120, 46, 60);
     await S.say(null, '잉크가 등기함 위 빈 종이로\n폴짝 뛰어올랐다.');
     await S.say(null, '…늘 그렇게 자던 것처럼\n종이 위에 납작 엎드렸다.');
@@ -648,7 +679,7 @@ export const EVENTS = {
     const f = G.flags;
     await S.say('그레이', '…잘했다.');
     const grey = G.spawn(new Npc(128, 190, 'grey'));
-    await S.walk(grey, 150, 120, 50);
+    await S.walk(grey, 150, 146, 50);
     await S.say(null, '선생님이 마을 사람들과 함께\n들어왔다. 할멈, 하로, 아이…\n미라도 있다.');
     await S.say('그레이', '등대 불은 하로에게 맡겼다.\n…이제 소유자 칸이 남았다.');
     await S.say('할멈', '지도에 실리면… 이름이 필요하겠구먼.');

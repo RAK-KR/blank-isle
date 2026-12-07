@@ -334,25 +334,6 @@ export class Registry extends Ent {
   interact(G) { G.event('registry_touch'); return true; }
   draw(ctx) { ctx.drawImage(REGISTRY, Math.round(this.x - 12), Math.round(this.y - 29)); }
 }
-/** 등기함으로 달려가는 바스크 (마지막 경주) */
-export class Runner extends Ent {
-  constructor(x, y, path, reg) { super(x, y); this.path = path; this.i = 0; this.reg = reg; this.t = 0; this.hw = 6; this.hh = 10; }
-  update(G, dt) {
-    this.t += dt;
-    if (G.raceDone || G.busy) return;
-    const p = G.player;
-    if (Math.hypot(p.x - this.reg.x, p.y - (this.reg.y + 10)) < 24) { G.raceDone = 'sol'; G.event('race_end', 'sol'); return; }
-    const w = this.path[this.i];
-    if (!w) { G.raceDone = 'bask'; G.event('race_end', 'bask'); return; }
-    const dx = w[0] - this.x, dy = w[1] - this.y, d = Math.hypot(dx, dy), s = 62 * dt;
-    if (d <= s) { this.x = w[0]; this.y = w[1]; this.i++; } else { this.x += dx / d * s; this.y += dy / d * s; }
-  }
-  draw(ctx) {
-    const b = NPC.bask, bob = Math.floor(this.t * 10) % 2;
-    ctx.drawImage(b, Math.round(this.x - b.width / 2), Math.round(this.y - b.height + 1 - bob));
-  }
-}
-
 // ---------- 선생님의 뒷길: 보스를 깨면 보스 방 바닥에 열림, 밟으면 던전 입구 밖으로 ----------
 export class Hatch extends Ent {
   constructor(x, y, to) { super(x, y); this.to = to; this.solid = false; this.layer = -1; this.hw = 6; this.hh = 6; this.armed = false; this.pop = 0; }
