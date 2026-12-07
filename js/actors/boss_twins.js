@@ -1,7 +1,8 @@
 // 던전 5 보스: 쌍둥이 기준석
 // 방 양 끝에 선 돌기둥 둘. 한쪽만 치면 표시가 잠깐 빛나고 끝(1초). 빛나는 동안 다른 쪽을 치면 둘 다 금이 감(3).
 // 걸어서는 1초 안에 못 닿음 → 디바이더 다리를 한쪽 옆에 꽂아 두고, 다른 쪽을 친 뒤 순간이동.
-// 공격: 번갈아 땅을 울려 퍼지는 고리(뛰어넘을 수 없으니 거리를 벌리거나 순간이동으로 피함).
+// 공격: 번갈아 땅을 울려 퍼지는 고리. 닿는 범위가 정해져 있고(예고 때 바닥에 점선으로 보임),
+//       그 밖으로 걸어 나가거나 디바이더로 순간이동해 피함.
 // 체력 절반 아래: 땅속으로 가라앉았다 자리를 바꿔 솟음, 고리가 둘씩, 굴러오는 돌 조각.
 import { Ent } from './entity.js';
 import { STONE, ITEM } from '../gfx/sprites.js';
@@ -86,21 +87,31 @@ export class Twins extends Ent {
     if (this.atk <= 0) {
       const p2 = this.phase === 2;
       const who = p2 ? this.stones : [this.stones[this.turn++ % 2]];
-      for (const s of who) if (s.sink < 0.5) this.rings.push({ x: s.x, y: s.y - 4, r: 6, warn: 0.7 });
+      const R = p2 ? 76 : 84;   // 2단계는 두 돌이 함께 울리므로 범위를 줄여 사이에 피할 띠를 남김
+      // 2단계 돌 조각은 한 번에 하나, 솔에게서 먼 돌에서 (두 방향에서 동시에 오면 비킬 데가 없음)
+      const pl0 = G.player, far = who.filter(s => s.sink < 0.5).sort((a, b) => Math.hypot(b.x - pl0.x, b.y - pl0.y) - Math.hypot(a.x - pl0.x, a.y - pl0.y))[0];
+      for (const s of who) if (s.sink < 0.5) this.rings.push({ x: s.x, y: s.y - 4, r: 6, warn: 1.1, max: R, pebble: p2 && s === far, from: s });
+      // 범위 안에 있으면 잉크가 미리 알려 줌
+      const pl = G.player;
+      if (G.ink && this.rings.some(r => r.warn > 0 && Math.hypot(pl.x - r.x, (pl.y - r.y) * 1.6) < r.max + 8)) G.ink.setEmote('!', 0.9);
       sfx('slam'); G.shake(0.2, 1);
       this.atk = p2 ? 3.0 : 2.6;
-      if (p2) for (const s of this.stones) if (s.sink < 0.5) {
-        const p = G.player, dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1;
-        G.spawn(new Pebble(s.x, s.y - 2, dx / d * 70, dy / d * 70));
-      }
     }
     for (const r of this.rings) {
-      if (r.warn > 0) { r.warn -= dt; continue; }
-      r.r += dt * 75;
+      if (r.warn > 0) {
+        r.warn -= dt;
+        // 2단계: 고리가 퍼지기 시작할 때 돌 조각이 솔 쪽으로 굴러 나옴 (옆으로 비켜서 피함)
+        if (r.warn <= 0 && r.pebble && r.from.sink < 0.5) {
+          const s = r.from, p = G.player, dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1;
+          G.spawn(new Pebble(s.x, s.y - 2, dx / d * 55, dy / d * 55));
+        }
+        continue;
+      }
+      r.r += dt * 58;   // 걷는 속도(66)보다 느림: 예고 때 바로 걸어 나가면 피함
       const p = G.player, d = Math.hypot(p.x - r.x, (p.y - r.y) * 1.6);
-      if (Math.abs(d - r.r) < 6 && p.fall <= 0) p.hurt(G, 1, r.x, r.y);
+      if (r.r <= r.max && Math.abs(d - r.r) < 5 && p.fall <= 0) p.hurt(G, 1, r.x, r.y);
     }
-    this.rings = this.rings.filter(r => r.r < 170);
+    this.rings = this.rings.filter(r => r.r < r.max + 6);
     // 2단계: 가라앉았다 자리를 바꿈
     if (this.phase === 2) {
       this.swapT -= dt;
@@ -125,6 +136,18 @@ export class Twins extends Ent {
   }
   touchDamage() { return 0; }
   drawUnder(ctx) {
+    // 닿는 범위: 예고하는 동안 바닥에 성긴 점선 (퍼지는 동안에도 끝자리를 흐리게)
+    for (const r of this.rings) {
+      if (r.warn <= 0 && Math.floor(this.t * 8) % 2) continue;
+      // 바닥 무늬에 묻히지 않게 짙은 끊긴 줄 (짧은 줄 사이를 비움)
+      ctx.fillStyle = SHADES[0];
+      for (let a = 0; a < Math.PI * 2; a += 0.05) {
+        if (Math.floor(a / 0.05) % 4 === 3) continue;
+        const px = r.x + Math.cos(a) * r.max, py = r.y + Math.sin(a) * r.max / 1.6;
+        if (px < 16 || px > 238 || py < 16 || py > 158) continue;   // 벽 위에는 안 그림
+        ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
+      }
+    }
     for (const r of this.rings) {
       ctx.fillStyle = SHADES[r.warn > 0 ? (Math.floor(r.warn * 12) % 2 ? 0 : 1) : 0];
       const rr = r.warn > 0 ? 14 : r.r;
