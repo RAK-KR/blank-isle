@@ -25,7 +25,7 @@ import { Pickup, Chest, Pot, Block, Sign, Survey, Npc, Ware, Rack, Decor, Well, 
 import { overlap, moveBox, collides } from './actors/entity.js';
 import { Dialog } from './story/dialog.js';
 import { EVENTS, TALK, ITEM_INFO } from './story/events.js';
-import { drawTop, memoData, loadMemos, toast as topToast, resetViewFloor, clearAllMemos, memoSnapshot, addInkMark, judgeFake, clearFake, fakeGuideDraw, fakeSnapshot } from './map/topscreen.js';
+import { drawTop, memoData, loadMemos, toast as topToast, resetViewFloor, clearAllMemos, memoSnapshot, addInkMark, judgeFake, clearFake, fakeSnapshot, fakeKeyLine, FAKE } from './map/topscreen.js';
 import { ITEM, HERO, TILE } from './gfx/sprites.js';
 
 const OY = 16; // 방이 그려지는 아래 화면 y 시작 (위 16px = 상태 표시줄)
@@ -289,7 +289,7 @@ export class Game {
     if (this.scene) { this.scene.t += dt; return; }
 
     // 가짜 길 그리기 (3막): 위 화면에 그리고 Z로 넘김
-    if (this.fakeMode && !this.dialog.active) { this.updateFake(); return; }
+    if (this.fakeMode && !this.dialog.active) { this.updateFake(dt); return; }
     // 잉크 펜: 위 화면에 직선을 긋는 동안은 멈춤 (보스 방에서는 느려짐)
     if (this.penMode) {
       this.updatePen(dt);
@@ -664,16 +664,25 @@ export class Game {
   }
 
   // ---------- 가짜 길 ----------
-  updateFake() {
+  updateFake(dt) {
     const m = this.fakeMode;
-    if (input.pressed('b') || input.pressed('c')) { clearFake(); sfx('page'); input.eatAll(); return; }
+    if (m.kx === undefined) { m.kx = FAKE.start[0]; m.ky = FAKE.start[1]; }
+    if (input.pressed('b') || input.pressed('c')) { clearFake(); m.kx = FAKE.start[0]; m.ky = FAKE.start[1]; sfx('page'); input.eatAll(); return; }
+    // 방향키로 붓 끝을 움직이며 긋기 (캠프 동그라미에서 시작)
+    const vx = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0), vy = (input.down('down') ? 1 : 0) - (input.down('up') ? 1 : 0);
+    if (vx || vy) {
+      const sp = 34 * dt / (vx && vy ? Math.SQRT2 : 1);
+      const nx = Math.max(2, Math.min(W - 3, m.kx + vx * sp)), ny = Math.max(2, Math.min(173, m.ky + vy * sp));
+      fakeKeyLine(m.kx, m.ky, nx, ny); m.kx = nx; m.ky = ny;
+    }
     if (!input.pressed('a')) return;
     input.eatAll();
-    let r = judgeFake();
-    if (r !== 'ok' && m.guide) { clearFake(); fakeGuideDraw(); r = 'ok'; }     // 잉크가 그려 준 길을 그대로 넘김
+    const r = judgeFake();
     if (r === 'ok') { sfx('unlock'); this.flags.fake_memo = fakeSnapshot(); const res = m.resolve; this.fakeMode = null; res(); return; }
-    m.tries++; sfx('error');
+    sfx('error');
     this.toast({ empty: '아직 아무것도 그리지 않았다.', start: '길은 캠프(동그라미)에서 시작해야 한다.', goal: '북쪽 수로까지 이어지지 않았다.', gate: '진짜 길(요새 성문) 가까이를 지난다!' }[r]);
+    if (r === 'empty') return;    // 아무것도 안 그리고 Z만 누른 건 시도로 치지 않음 (연타로 넘어가지 않게)
+    m.tries++;
     if (m.tries >= 3 && !m.guide) {
       m.guide = true;
       if (this.ink) this.ink.setEmote('!', 1.5);
@@ -1077,7 +1086,7 @@ export class Game {
       if (this.inv.lamp) this.room.drawBridges(ctx, 0, 0, this.player.x, this.player.y - 6, LAMP_R - 4 + (this.flags.up_lamp ? 18 : 0));
       if (this.fogThick) for (let r = 0; r < 11; r++) for (let c = 0; c < 16; c++) if (this.room.tile(c, r) === 'v') ctx.drawImage(TILE.fogsolid, c * 16, r * 16);
       if (this.gust) this.drawGust(ctx);
-      if (this.fakeMode) { ctx.restore(); ctx.save(); box(ctx, 8, OY + 114, 240, 58, 3, 0); text(ctx, '위 화면에 캠프에서 북쪽 수로까지', 128, OY + 120, 0, FONT, 'center'); text(ctx, '가짜 길을 그려 주세요.', 128, OY + 135, 0, FONT, 'center'); text(ctx, 'Z: 다 그렸다   X: 다시 그리기', 128, OY + 152, 0, FONT_S, 'center'); ctx.translate(sx, OY + sy); }
+      if (this.fakeMode) { ctx.restore(); ctx.save(); box(ctx, 8, OY + 114, 240, 58, 3, 0); text(ctx, '위 화면에 캠프에서 북쪽 수로까지', 128, OY + 120, 0, FONT, 'center'); text(ctx, '가짜 길을 그려 주세요.', 128, OY + 135, 0, FONT, 'center'); text(ctx, '방향키로 긋기  Z: 다 그렸다  X: 지우기', 128, OY + 152, 0, FONT_S, 'center'); ctx.translate(sx, OY + sy); }
       for (const e of list) e.draw(ctx, this);
       ctx.restore();
       drawFx(ctx, 'front', sx, OY + sy);

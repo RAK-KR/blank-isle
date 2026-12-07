@@ -312,6 +312,11 @@ function drawFake(ctx) {
   ring(...FAKE.start, 7, 0.4); label('캠프', FAKE.start[0] - 40, FAKE.start[1] - 6);
   ring(...FAKE.goal, 9, 0.25); label('북쪽 수로', FAKE.goal[0] - 22, FAKE.goal[1] + 12);
   ctx.fillStyle = SHADES[1]; ring(...FAKE.gate, 6, 0.6);
+  // 방향키 붓 끝 (깜빡이는 십자)
+  if (G.fakeMode && Math.floor(G.t * 4) % 2) {
+    const m = G.fakeMode, kx = Math.round(m.kx), ky = Math.round(MAP_Y + m.ky);
+    ctx.fillStyle = SHADES[0]; ctx.fillRect(kx - 3, ky, 7, 1); ctx.fillRect(kx, ky - 3, 1, 7);
+  }
   if (G.fakeMode && G.fakeMode.guide) {
     ctx.fillStyle = SHADES[2];
     for (let i = 1; i < FAKE_GUIDE.length; i++) {
@@ -345,6 +350,8 @@ export function judgeFake() {
   return reached ? 'ok' : 'goal';
 }
 export function clearFake() { memoFor('fake').getContext('2d').clearRect(0, 0, W, MAP_H); }
+// 방향키로 긋기 (마우스·손가락 없이)
+export function fakeKeyLine(x0, y0, x1, y1) { line(memoFor('fake').getContext('2d'), x0, y0, x1, y1, false); }
 export function fakeGuideDraw() {
   const x = memoFor('fake').getContext('2d');
   for (let i = 1; i < FAKE_GUIDE.length; i++) line(x, FAKE_GUIDE[i - 1][0], FAKE_GUIDE[i - 1][1], FAKE_GUIDE[i][0], FAKE_GUIDE[i][1], false);
