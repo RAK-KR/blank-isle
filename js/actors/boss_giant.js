@@ -10,13 +10,26 @@ import { sfx } from '../core/audio.js';
 const D = (ctx, img, x, y) => ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1));
 const SPOTS = [[48, 70], [208, 70], [48, 150], [208, 150], [128, 60], [128, 158], [80, 110], [176, 110]];
 
+// 맞는 상자는 보이는 그림(48×52)에 맞춤. 서 있을 땐 머리·팔까지, 쓰러지면 바닥에 누운 그림 크기.
+// 벽 충돌(hw·hh)은 따로 작게 둠.
 class Figure extends Ent {
   constructor(x, y) { super(x, y); this.hw = 15; this.hh = 40; this.t = 0; this.flash = 0; this.step = 0; }
-  rect() { return [this.x - this.hw, this.y - 42, this.x + this.hw, this.y]; }
-  cy() { return this.y - 22; }
+  rect() {
+    if (this.state === 'down') return [this.x - 24, this.y - 24, this.x + 24, this.y];
+    return [this.x - 19, this.y - 48, this.x + 19, this.y];
+  }
+  cy() { return this.state === 'down' ? this.y - 12 : this.y - 24; }
+  // 솔과 몸 사이 틈 (0 이하면 겹침)
+  gap(p) {
+    const r = this.rect();
+    const gx = Math.max(r[0] - (p.x + 5), (p.x - 5) - r[2]);
+    const gy = Math.max(r[1] - p.y, (p.y - 7) - r[3]);
+    return Math.max(gx, gy);
+  }
+  // 몸으로 밀고 들어오지 않고 칼이 닿는 거리(틈 8px)에서 멈춰 섬 → 먼저 다가가 치면 맞힐 수 있음
   walkTo(G, dt, sp) {
-    const p = G.player, dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy) || 1;
-    if (d < 6) return;
+    const p = G.player, dx = p.x - this.x, dy = (p.y - 4) - (this.y - 24), d = Math.hypot(dx, dy) || 1;
+    if (this.gap(p) <= 8) return;
     moveBox(G, this, dx / d * sp * dt, dy / d * sp * dt, { pitSolid: true });
     this.step += dt * sp / 10;
   }
@@ -69,7 +82,7 @@ export class Giant extends Figure {
       case 'wait': break;
       case 'walk':
         this.walkTo(G, dt, this.speed);
-        if (this.st > (p2 ? 3 : 4)) { this.set('windup'); sfx('roar'); }
+        if (this.st > (p2 ? 3 : 4)) { this.set('windup'); sfx('roar'); if (G.ink && this.gap(G.player) < 40) G.ink.setEmote('!', 0.8); }
         break;
       case 'windup':   // 팔을 들어 도장 찍을 준비
         if (this.st > 0.8) this.print(G);
@@ -88,6 +101,8 @@ export class Giant extends Figure {
   print(G) {
     const n = this.phase === 2 ? 3 : 2;
     sfx('slam'); G.shake(0.4, 2);
+    // 팔을 들고 있을 때 바로 앞에 있으면 내리찍기에 맞음 (물러서면 피함)
+    if (this.gap(G.player) < 14) G.player.hurt(G, 2, this.x, this.y - 10);
     for (let i = 0; i < n; i++) { const c = new GiantCopy(this.x, this.y, this); this.copies.push(c); G.spawn(c); }
     this.reshuffled = false;
     this.shuffle(G);
@@ -102,7 +117,8 @@ export class Giant extends Figure {
   }
   melt(G) { for (const c of this.copies) if (!c.dead) { c.dead = true; G.poof(c.x, c.y - 20); } this.copies = []; }
 
-  touchDamage() { return this.dying > 0 || this.state === 'wait' || this.state === 'down' ? 0 : 2; }
+  // 몸에 부딪히면 1 (아픈 건 예고가 보이는 내리찍기 2)
+  touchDamage() { return this.dying > 0 || this.state === 'wait' || this.state === 'down' ? 0 : 1; }
   erase(G) {
     // 진짜는 지워지지 않음
     sfx('clink');
@@ -136,8 +152,9 @@ export class Giant extends Figure {
     if (this.dying > 0 && Math.floor(this.dying * 12) % 2) img = f.f;
     if (this.state === 'down') {
       // 뒤로 넘어짐: 낮게 눕힌 그림
-      ctx.save(); ctx.translate(Math.round(this.x), Math.round(this.y - 6)); ctx.rotate(-Math.PI / 2);
-      ctx.drawImage(img, -img.height + 8, -img.width / 2); ctx.restore();
+      // 뒤로 넘어져 누운 몸: 옆으로 눕혀 납작하게 (x ±26, 바닥에서 높이 24)
+      ctx.save(); ctx.translate(Math.round(this.x), Math.round(this.y - 12)); ctx.rotate(-Math.PI / 2); ctx.scale(0.5, 1);
+      ctx.drawImage(img, -img.width / 2, -img.height / 2); ctx.restore();
       return;
     }
     const lift = this.state === 'windup' ? Math.round(Math.sin(this.st * 20)) : 0;

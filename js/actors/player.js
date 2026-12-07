@@ -143,6 +143,7 @@ export class Player extends Ent {
 
   hurt(G, dmg, fx, fy) {
     if (this.iframes > 0 || this.fall > 0 || this.getItem) return false;
+    if (G.busy || G.dialog.active) return false;   // 대화·장면 중에는 다치지 않음
     G.inv.hp -= dmg; this.iframes = 1.1; sfx('hurt');
     const dx = this.x - fx, dy = this.y - 4 - fy, d = Math.hypot(dx, dy) || 1;
     if (!this.pulled) { this.kb = 0.14; this.kvx = dx / d * 170; this.kvy = dy / d * 170; }
