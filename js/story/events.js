@@ -839,7 +839,7 @@ export const EVENTS = {
     f.grey_met = true; f.act2_done = true;
     G.save();
     await S.say('그레이', '섬 한가운데 중앙산 꼭대기에\n옛 기준점이 있다. 지도는 거기서\n시작해서 거기서 끝난다.');
-    await S.say('그레이', '가거라. 그리고… 이름 칸은\n비워 두어라. 누구 이름을 쓸지는\n네가 정해라.');
+    await S.say('그레이', '마을 북쪽 산길로 올라가거라.\n산지기에게는 내가 말해 두마.');
     ink.scripted = true; ink.setEmote('!', 1.2); S.sfx('ink_squeak');
     await S.walk(ink, ink.x, ink.y - 30, 100);
     ink.hidden = true; S.sfx('scribble');
@@ -848,10 +848,14 @@ export const EVENTS = {
     ink.hidden = false; ink.x = p.x; ink.y = p.y - 30;
     await S.walk(ink, p.x - 12, p.y - 2, 90); ink.scripted = false;
     await S.say(null, '잉크가 위 화면 섬 한가운데에\n동그라미를 쳤다.');
-    S.banner('2막 끝', 2.4);
-    await S.wait(2);
+    await S.say('그레이', '그리고… 이름 칸은 비워 두어라.\n누구 이름을 쓸지는\n네가 정해라.');
     G.save();
-    await S.say(null, '중앙산은 마을 북쪽,\n섬 한가운데다.');
+    // 장면 나눔: 글자 없이 어둡게, 잠깐 고요
+    stopMusic();
+    await S.fade(1, 1.2);
+    await S.wait(1.6);
+    await S.fade(-1, 1.0);
+    S.music(G.room.music);
     await G.revealSecret(S);
   },
 
@@ -1065,13 +1069,25 @@ export const EVENTS = {
     await S.wait(1.0);
     await S.say(null, '등불 빛 아래로 선생님 글씨가 떠올랐다.');
     await S.say('선생님 글씨', '"이 지도는 일부러 틀리게 그렸다.\n틀린 곳마다 등불을 비춰라. — G"');
-    await S.say(null, '선생님은 실수한 게 아니었다.\n누군가를 속이려고\n일부러 틀리게 그린 것이다.');
     G.ink.setEmote('…', 2.5);
-    await S.say(null, '…누구를? 왜?');
+    await S.wait(1.2);
+    await S.say(null, '…누구를 속이려고?');
     G.save();
-    S.banner('— 1막 끝 —', 3);
-    await S.wait(3.2);
-    await S.say(null, '마을로 돌아가 할멈에게 알리자.');
+    // 장면 나눔: 글자 없이 어둡게, 잠깐 고요
+    stopMusic();
+    await S.fade(1, 1.2);
+    await S.wait(1.6);
+    await S.fade(-1, 1.0);
+    S.music(G.room.music);
+    // 잉크가 소매를 마을 쪽(서쪽)으로 끌어당김
+    const ink = G.ink, p = G.player;
+    ink.scripted = true; ink.setEmote('!', 1.2); S.sfx('ink_squeak');
+    await S.walk(ink, p.x - 26, p.y + 4, 80);
+    await S.wait(0.3);
+    await S.walk(ink, p.x - 12, p.y - 2, 80);
+    await S.walk(ink, p.x - 30, p.y + 4, 90);
+    ink.scripted = false;
+    await S.say(null, '잉크가 솔 소매를 물고\n마을 쪽으로 당긴다.');
   },
 };
 
