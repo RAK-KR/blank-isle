@@ -506,6 +506,18 @@ function drawIsland(ctx) {
     ctx.fillStyle = SHADES[0]; ctx.fillRect(X + Math.round(px / 8) - 1, Y + Math.round(py / 8) - 1, 3, 3);
     ctx.fillStyle = SHADES[3]; ctx.fillRect(X + Math.round(px / 8), Y + Math.round(py / 8), 1, 1);
   }
+  // 다음 할 일: 가야 할 칸에 깜빡이는 ✕ (지금 그 칸에 있으면 안 그림)
+  const goal = G.goal && G.goal();
+  if (goal && goal.ow && G.mode === 'play' && !(pr && pr[0] + ',' + pr[1] === goal.ow)) {
+    const [gx, gy] = goal.ow.split(',').map(Number);
+    const cx = gx * cw + cw / 2, cy = MAP_Y + gy * ch + ch / 2;
+    if (Math.floor(G.t * 2) % 3) {
+      ctx.fillStyle = SHADES[3];
+      for (let k = -5; k <= 5; k++) { ctx.fillRect(cx + k - 1, cy + k - 1, 3, 3); ctx.fillRect(cx + k - 1, cy - k - 1, 3, 3); }
+      ctx.fillStyle = SHADES[0];
+      for (let k = -4; k <= 4; k++) { ctx.fillRect(cx + k, cy + k, 2, 2); ctx.fillRect(cx + k, cy - k, 2, 2); }
+    }
+  }
 }
 
 function drawDungeon(ctx) {

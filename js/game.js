@@ -7,6 +7,7 @@ import { text, box, FONT, FONT_S, width as textWidth } from './core/text.js';
 import { spawnFx, updateFx, drawFx, clearFx } from './core/fx.js';
 import { writeSave, loadSave, hasSave, clearSave } from './core/save.js';
 import { Room, neighborId, parseId, roomExists, RW, RH, DUNGEONS } from './world/world.js';
+import { currentGoal } from './story/goals.js';
 import { Player } from './actors/player.js';
 import { Ink } from './actors/ink.js';
 import { ENEMY_KINDS } from './actors/enemies.js';
@@ -1166,6 +1167,7 @@ export class Game {
     box(ctx, 128 - w / 2, 64, w, 24, 0, 0);
     text(ctx, b.str, 128, 70, 3, FONT, 'center');
   }
+  goal() { return currentGoal(this); }
   drawMenu(ctx) {
     box(ctx, 16, 24, 224, 150, 3, 0);
     text(ctx, '소지품', 28, 30, 0, FONT);
@@ -1192,6 +1194,10 @@ export class Game {
       text(ctx, it.name, ox + 1, oy, 0, FONT);
       ox += w + 4;
     }
+    // 다음 할 일 (위 화면 지도에는 ✕ 표시). 도구가 여섯 개(세 줄)여도 설명 줄 위에 들어감
+    const gy = oy + 18;
+    ctx.fillStyle = SHADES[1]; ctx.fillRect(24, gy - 4, 208, 1);
+    text(ctx, '할 일: ' + this.goal().text, 28, gy, 0, FONT_S);
     const cur = items[this.menu.sel];
     if (cur && cur.desc) text(ctx, cur.desc, 28, 147, 1, FONT_S);
     text(ctx, cur && cur.img ? 'X·C: 그 칸에 끼우기   Enter: 닫기' : 'Z: 고르기   Enter: 닫기', 28, 160, 1, FONT_S);
@@ -1219,7 +1225,6 @@ export class Game {
       if (i === this.titleSel && Math.floor(this.titleT * 3) % 2 === 0) { ctx.fillStyle = SHADES[0]; ctx.fillRect(128 - textWidth(ctx, o.label) / 2 - 10, y + 4, 4, 5); }
     });
     if (this.titleConfirm) text(ctx, '저장된 진행이 모두 지워집니다', 128, 112, 0, FONT_S, 'center');
-    text(ctx, '1막', 128, 176, 1, FONT_S, 'center');
   }
 }
 
