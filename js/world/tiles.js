@@ -57,6 +57,9 @@ export const T = {
   'y': { draw: 'window', mini: 0, solid: true },
   // 기준점 동굴 (z: 밟으면 곧 무너지는 바닥)
   'z': { draw: 'crumble', mini: 2, crumble: true },
+  // 마지막 추격 수조: 먹물이 빠진 젖은 바닥 / 먹물이 차오른 칸(빠짐)
+  'J': { draw: 'wetfloor', mini: 2 },
+  'j': { draw: 'inkpool', mini: 0, pit: true, inkpool: true },
   // 잉크샘 요새 (N: 대륙 먹으로 그린 벽 — 지우개로 안 지워짐)
   'N': { draw: 'contwall', mini: 0, solid: true, erase: true, cont: true },
   // 프롤로그 바다

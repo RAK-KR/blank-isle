@@ -244,6 +244,8 @@ export class Room {
         case 'crate': x.drawImage(TILE.crate, X, Y); break;
         case 'fogstep': x.drawImage(TILE.fogstep, X, Y); break;
         case 'crumble': x.drawImage(TILE.crumble, X, Y); break;
+        case 'wetfloor': x.drawImage(TILE.floor[v % 2], X, Y); P(1, X + 2 + v * 3, Y + 3, 3, 1); P(1, X + 9 - v, Y + 9, 4, 1); P(1, X + 5, Y + 13 - v * 2, 2, 1); break;
+        case 'inkpool': P(0, X, Y, 16, 16); P(1, X + 2 + v * 2, Y + 4, 5, 1); P(1, X + 8 - v, Y + 11, 6, 1); if (r > 0 && !tileInfo(g[r - 1][col]).pit) P(1, X, Y, 16, 1); break;
         case 'contwall': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.contwall, X, Y); break;
         case 'penbridge': x.drawImage(TILE.penbridge, X, Y); break;
         case 'penwall': if (inside) x.drawImage(TILE.floor[0], X, Y); x.drawImage(TILE.penwall, X, Y); break;

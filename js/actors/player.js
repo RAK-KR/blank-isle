@@ -94,7 +94,8 @@ export class Player extends Ent {
       if (iy) cand.push(iy > 0 ? 'down' : 'up');
       if (!cand.includes(this.dir)) this.dir = cand[cand.length === 2 ? 1 : 0];
       const len = Math.hypot(ix, iy);
-      const sp = SPEED * dt;
+      if (this.slowT > 0) this.slowT -= dt;
+      const sp = SPEED * (this.slowT > 0 ? 0.55 : 1) * dt;   // 물병에 젖으면 잠깐 느려짐
       const h = moveBox(G, this, ix / len * sp, iy / len * sp, { nudge: true, offEdge: true, ignore: o => o.pickup });
       this.walkT += dt;
       // 밀기

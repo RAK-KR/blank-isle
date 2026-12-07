@@ -247,7 +247,7 @@ export class Game {
       : r.area === 'd4' && !f.d4_first ? 'd4_first'
       : r.def.fogCycle && r.area === 'd4' && !f.d4_fog_seen ? 'd4_fog'
       : r.area === 'd5' && !f.d5_first ? 'd5_first'
-      : r.id === 'd6:1:1,-1' && f.boss_d6 && !f.race_done ? 'final_race'
+      : r.def.chase && f.boss_d6 && !f.race_done ? 'chase_start'
       : r.area === 'd6' && !f.d6_first ? 'd6_first'
       : r.id === 'ow:4,2' && !f.summit_seen ? 'summit_first'
       : r.id === 'ow:5,2' && f.fake_done && !f.army_gone_seen ? 'army_gone'
@@ -934,6 +934,8 @@ export class Game {
       this.warpTo(`${this.room.area}:${fallTo.room}`, fallTo.x, fallTo.y);
       return;
     }
+    // 마지막 추격: 떨어지면 체력은 그대로, 그 구간(방) 처음부터
+    if (this.room.def.chase && this.flags.boss_d6 && !this.flags.race_done) { this.restartChase('떨어졌다! 이 구간 처음부터.'); return; }
     this.inv.hp -= 1; sfx('hurt');
     if (this.inv.hp <= 0) { this.inv.hp = 0; this.gameOver(); return; }
     const e = this.entry;
@@ -941,9 +943,14 @@ export class Game {
     if ([...this.crumbles.values()].some(t => t <= 0)) { this.enterRoom(e.room, e.x, e.y); this.player.iframes = 1; return; }
     this.player.x = e.x; this.player.y = e.y; this.player.iframes = 1;
   }
+  restartChase(msg) {
+    const e = this.entry;
+    if (msg) this.toast(msg);
+    this.warpTo(e.room, e.x, e.y, { dir: 'up' });
+  }
   gameOver() {
     // 보스 방(최종 보스 뒤 등기실 경주 포함)에서 쓰러지면 다시 일어날 때 체력을 가득 채움
-    this.goFull = !!this.room.def.boss || (this.room.id === 'd6:1:1,-1' && !this.flags.race_done);
+    this.goFull = !!this.room.def.boss || (!!this.room.def.chase && !this.flags.race_done);
     this.mode = 'gameover'; this.goT = 0; stopMusic();
     playJingle('gameover', false);
   }

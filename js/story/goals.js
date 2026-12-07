@@ -28,7 +28,7 @@ export function currentGoal(G) {
   if (!f.boss_d5) return inDungeon('d5', '마을 북쪽 산길 → 기준점 동굴로', '4,3');
   if (!f.fake_done) return { text: '산 정상 기준점에 서 보자', ow: '4,2' };
   if (!f.boss_d6) return inDungeon('d6', '칼데라 동쪽 잉크샘 요새로', '5,2');
-  if (!f.ending_done) return { text: '등기실로! 바스크보다 먼저', ow: '5,2' };
+  if (!f.ending_done) return { text: '잉크를 데려간 바스크를 쫓자!', ow: '5,2' };
   // 엔딩 뒤: 쓰지 않은 전리품이 있으면 대장장이
   const T = [['vine', 'up_rope'], ['scale', 'up_lamp'], ['wood', 'up_eraser'], ['feather', 'up_pen'], ['stone', 'up_sword']];
   if (T.some(([it, up]) => G.inv[it] && !f[up])) return { text: '전리품을 해변 서쪽 대장장이 둔에게', ow: '3,7' };
